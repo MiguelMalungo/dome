@@ -56,21 +56,24 @@ const href = (id: string) => (page === 'home' ? `#${id}` : `${home}#${id}`);
 </header>
 
 <script>
-  // Out of the way while reading down, back as soon as you scroll up.
+  // Out of the way while reading down, back once you scroll up on purpose: a trackpad's small jumps don't count.
   const header = document.querySelector<HTMLElement>('[data-header]')!;
   // It stays while the hero holds still under it, and leaves with the hero, so that captions never slide beneath the logo.
   const hero = document.querySelector('.hero');
   const pinned = () =>
     document.documentElement.classList.contains('stage') && !!hero && hero.getBoundingClientRect().bottom > innerHeight + 1;
   const menu = header.querySelector('details')!;
-  let last = scrollY;
+  let edge = scrollY; // the lowest point since it left, or the highest since it came back
   addEventListener(
     'scroll',
     () => {
       const y = scrollY;
-      if (Math.abs(y - last) < 6) return;
-      header.classList.toggle('is-away', y > last && y > innerHeight * 0.5 && !menu.open && !pinned());
-      last = y;
+      const away = header.classList.contains('is-away');
+      const may = y > innerHeight * 0.5 && !menu.open && !pinned();
+      edge = away ? Math.max(edge, y) : Math.min(edge, y);
+      if (away ? may && edge - y < 48 : !may || y - edge < 6) return;
+      header.classList.toggle('is-away', !away);
+      edge = y;
     },
     { passive: true },
   );
@@ -193,21 +196,34 @@ const href = (id: string) => (page === 'home' ? `#${id}` : `${home}#${id}`);
     text-decoration: none;
     white-space: nowrap;
   }
-  .nav a,
-  .lang > span {
+  /* A line under the section you are in. */
+  .nav a {
     background: linear-gradient(currentColor, currentColor) 0 calc(50% + 0.75em) / 0 2px no-repeat;
     transition: background-size 0.4s var(--glide);
   }
-  .lang > span {
-    padding-block: 0.2em;
-    background-position-y: 100%;
-  }
-  .nav a:hover,
-  .nav a:focus-visible,
-  .nav a[aria-current],
-  .lang:hover > span,
-  .lang:focus-visible > span {
+  .nav a[aria-current] {
     background-size: 100% 2px;
+  }
+  /* A triangle under the one you point at. */
+  .nav a,
+  .lang {
+    position: relative;
+  }
+  .nav a::after,
+  .lang::after {
+    content: '';
+    position: absolute;
+    left: calc(50% - 0.32rem);
+    top: calc(50% + 0.86em);
+    width: 0.64rem;
+    height: 0.56rem;
+    background: var(--ochre);
+    clip-path: var(--tri-up);
+    transform: translateY(0.5rem) scale(0);
+    transition: transform 0.4s var(--lock);
+  }
+  :is(.nav a, .lang):is(:hover, :focus-visible)::after {
+    transform: none;
   }
   .lang {
     min-width: 44px;
@@ -302,10 +318,10 @@ const href = (id: string) => (page === 'home' ? `#${id}` : `${home}#${id}`);
   .sheet li a::after {
     content: '';
     flex: none;
-    width: 0.6em;
-    height: 0.52em;
-    background: rgba(242, 243, 239, 0.26);
-    clip-path: var(--tri);
+    width: 0.46em;
+    height: 0.54em;
+    background: rgba(242, 243, 239, 0.3);
+    clip-path: polygon(0 0, 100% 50%, 0 100%); /* onwards; the rows don't open in place */
     transition:
       transform 0.55s var(--lock),
       background-color 0.2s;
@@ -314,7 +330,7 @@ const href = (id: string) => (page === 'home' ? `#${id}` : `${home}#${id}`);
     background: var(--ochre);
   }
   .sheet li a:is(:hover, :focus-visible, :active)::after {
-    transform: rotateX(180deg) scale(1.2);
+    transform: rotateX(180deg) scale(1.25);
   }
   .ask {
     display: grid;

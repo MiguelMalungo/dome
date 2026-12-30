@@ -1,4 +1,5 @@
 ---
+import YourDome from './YourDome.astro';
 import { business, models } from '../config';
 import { t, paths, type Lang } from '../i18n/ui';
 import { facets, outline, path } from '../lib/drawing';
@@ -21,14 +22,24 @@ const dome = facets('front');
   <div class="wrap grid">
     <div class="intro">
       <h2 set:html={typeset(c.title)} />
-      <p class="lead">{c.lead}</p>
-      {
-        business.email && (
-          <p>
-            {c.or} <a href={`mailto:${business.email}`}>{business.email}</a>
-          </p>
-        )
-      }
+      <div class="lines">
+        <p class="lead">{c.lead}</p>
+        {
+          business.email && (
+            <p>
+              {c.or} <a href={`mailto:${business.email}`}>{business.email}</a>
+            </p>
+          )
+        }
+      </div>
+      <div class="asked">
+        <YourDome lang={lang} />
+        <p class="choice" data-choice hidden>
+          <span>{c.config}: <strong data-choice-text></strong></span>
+          <button type="button" data-choice-clear>{c.clear}</button>
+        </p>
+        <p class="design" data-design><a href="#revestimentos">{c.design}</a></p>
+      </div>
     </div>
 
     <form name="orcamento" method="POST" action={action} {...netlifyAttrs} data-quote data-errors={JSON.stringify(c.errors)}>
@@ -88,11 +99,7 @@ const dome = facets('front');
             </label>
           ))
         }
-        <p class="choice" data-choice hidden>
-          <span>{c.config}: <strong data-choice-text></strong></span>
-          <button type="button" data-choice-clear>{c.clear}</button>
-          <input type="hidden" name="configuration" disabled />
-        </p>
+        <input type="hidden" name="configuration" disabled />
       </fieldset>
 
       <fieldset>
@@ -146,33 +153,59 @@ const dome = facets('front');
 </section>
 
 <script>
+  import { drawYours, type YourDome } from '../scripts/your-dome';
+
   const form = document.querySelector<HTMLFormElement>('[data-quote]')!;
+  const section = form.closest('section')!;
+  const chosen = (name: string) => form.querySelector<HTMLInputElement>(`input[name="${name}"]:checked`)?.value ?? '';
   const choose = (name: string, value: string) => {
     const input = [...form.querySelectorAll<HTMLInputElement>(`input[name="${name}"]`)].find((i) => i.value === value);
     if (input) input.checked = true;
+    show();
   };
+
+  // The dome beside the form is the one being asked for. It only changes while somebody can see it, so a dome put
+  // together further up dresses itself on arrival.
+  const drawing = section.querySelector<HTMLElement>('[data-yours]')!;
+  let made: Pick<YourDome, 'cover' | 'windows'> | null = null;
+  const asked = (): YourDome => ({ size: chosen('model'), cover: chosen('cover'), ...made });
+  let seen = false;
+  const show = () => {
+    if (seen) drawYours(drawing, asked());
+  };
+  new IntersectionObserver(
+    ([e]) => {
+      seen = e.isIntersecting;
+      show();
+    },
+    { threshold: 0.5 },
+  ).observe(drawing);
+  form.addEventListener('change', show);
 
   // "Get a quote" links elsewhere on the page fill in what they are about.
   document.querySelectorAll<HTMLAnchorElement>('a[data-model]').forEach((a) => a.addEventListener('click', () => choose('model', a.dataset.model!)));
   document.querySelectorAll<HTMLAnchorElement>('a[data-service]').forEach((a) => a.addEventListener('click', () => choose('service', a.dataset.service!)));
 
   // The dome put together in "Revestimentos" travels with the request.
-  const choice = form.querySelector<HTMLElement>('[data-choice]')!;
+  const choice = section.querySelector<HTMLElement>('[data-choice]')!;
   const config = form.querySelector<HTMLInputElement>('input[name="configuration"]')!;
-  const setChoice = (text: string) => {
+  const setChoice = (text: string, dome: typeof made = null) => {
+    made = dome;
     choice.hidden = !text;
     config.disabled = !text;
     config.value = text;
     choice.querySelector('[data-choice-text]')!.textContent = text;
+    section.querySelector<HTMLElement>('[data-design]')!.hidden = !!text;
   };
   document.addEventListener('dome:choice', (e) => {
-    const { cover, text } = (e as CustomEvent<{ cover: string; text: string }>).detail;
+    const { cover, skin, windows, text } = (e as CustomEvent<{ cover: string; skin: string; windows: number[]; text: string }>).detail;
+    setChoice(text, { cover: skin, windows });
     choose('cover', cover);
-    setChoice(text);
   });
-  form.querySelector('[data-choice-clear]')!.addEventListener('click', () => {
+  choice.querySelector('[data-choice-clear]')!.addEventListener('click', () => {
     setChoice('');
     choose('cover', '');
+    form.querySelector<HTMLInputElement>('input[name="cover"]:checked')!.focus({ preventScroll: true });
   });
   // Picking another cover by hand replaces the assembled one.
   form.querySelectorAll('input[name="cover"]').forEach((i) => i.addEventListener('change', () => setChoice('')));
@@ -204,15 +237,14 @@ const dome = facets('front');
       return;
     }
     // What was chosen, never who asked, comes back on the thank-you page (ThanksPage.astro). It stays in this tab.
-    const chosen = [...form.querySelectorAll('fieldset')].flatMap((set) => {
+    const said = [...form.querySelectorAll('fieldset')].flatMap((set) => {
       const input = set.querySelector<HTMLInputElement>('input[type="radio"]:checked');
       if (!input?.value) return [];
       const own = input.name === 'cover' && config.value;
       return [[set.querySelector('legend')!.textContent, own || input.nextElementSibling!.textContent!.trim()]];
     });
     try {
-      const cover = form.querySelector<HTMLInputElement>('input[name="cover"]:checked')?.value;
-      sessionStorage.setItem('dome:request', JSON.stringify({ cover, chosen }));
+      sessionStorage.setItem('dome:request', JSON.stringify({ dome: asked(), chosen: said }));
     } catch {
       // Storage is off: the page simply says thank you.
     }
@@ -235,17 +267,45 @@ const dome = facets('front');
     gap: clamp(40px, 4vw, 72px);
     align-items: start;
   }
+  /* As tall as the form, so that the dome can stay in sight beside it. */
   .intro {
+    align-self: stretch;
     display: grid;
+    grid-template-rows: auto auto 1fr;
     gap: 1.4rem;
     color: var(--text);
   }
-  h2 {
-    color: var(--ink);
-    max-width: 9ch;
+  .lines {
+    display: grid;
+    gap: 0.5rem;
+  }
+  .asked {
+    position: sticky;
+    top: calc(var(--header) + 12px);
+    align-self: start;
+    display: grid;
+    gap: 0.8rem;
+  }
+  .asked :global(.yours) {
+    max-width: max(20rem, 54svh); /* in view together with the title above it */
+  }
+  .design {
+    display: none;
+  }
+  :global(.stage) .design:not([hidden]) {
+    display: block; /* the windows are chosen on the live dome */
   }
   h2 {
+    max-width: 9ch;
+    color: var(--ink);
     font-size: calc(var(--step-4) * 0.92); /* three lines in both languages */
+  }
+  /* On a low window the title makes room for the dome. */
+  @media (min-width: 901px) and (max-height: 780px) {
+    h2 {
+      max-width: none;
+      font-size: 2.75rem;
+    }
   }
   .intro a {
     display: inline-block;
@@ -356,7 +416,6 @@ const dome = facets('front');
     stroke: var(--ink);
   }
   .choice {
-    flex-basis: 100%;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -474,6 +533,10 @@ const dome = facets('front');
   @media (max-width: 900px) {
     .grid {
       grid-template-columns: minmax(0, 1fr);
+    }
+    .asked {
+      position: static;
+      max-width: 34rem;
     }
   }
   @media (max-width: 640px) {

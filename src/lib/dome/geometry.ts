@@ -92,6 +92,14 @@ function geodesic(freq: number) {
   return { verts, faces };
 }
 
+/** Where, at window height, five triangles meet instead of six (degrees around the dome). Glazed, they make the pentagons. */
+const PENTAGONS = [-166.3, -94.3, -22.3, 49.7, 121.7];
+export const inPentagon = (corners: readonly Vec3[]) =>
+  corners.some(([x, y, z]) => {
+    const around = (Math.atan2(x, z) * 180) / Math.PI;
+    return Math.abs(y - 0.63) < 0.02 && PENTAGONS.some((a) => Math.abs(((around - a + 540) % 360) - 180) < 2);
+  });
+
 const CUT = -0.2;
 const BASE = -CENTRE;
 // The rings are clearly apart in height, so the centroid tells which one a face belongs to.

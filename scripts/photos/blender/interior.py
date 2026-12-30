@@ -306,7 +306,7 @@ def olive(e, x, y, pot):
     S.add('Olive leaves', S.mesh('Olive leaves', verts, faces), leaf, parent=e)
 
 
-def room():
+def room(tree=True):
     e = bpy.data.objects.new('Room', None)
     bpy.context.scene.collection.objects.link(e)
     e.rotation_euler = (0, 0, A)
@@ -404,7 +404,8 @@ def room():
     cushion('Cushion', (-0.44, 0.0, 0.60), 0.44, 0.44, 0.2, green, f, turn=0.3, tilt=math.radians(66), seed=11)
     cushion('Cushion', (0.40, 0.02, 0.58), 0.40, 0.40, 0.19, ochre, f, turn=-0.25, tilt=math.radians(64), seed=12)
 
-    olive(e, 0.98, -2.22, clay)
+    if tree:
+        olive(e, 0.98, -2.22, clay)
     # Boots by the door, a basket
     lathe('Basket', [(0, 0), (0.15, 0), (0.18, 0.12), (0.185, 0.3), (0.175, 0.3), (0.17, 0.12), (0, 0.02)], (-0.86, -2.32, 0.014), S.mat_simple('Willow', '#b48a55', 0.85), e)
     return e
@@ -480,6 +481,51 @@ def inside(pieces):
     s.cycles.diffuse_bounces = 8
     s.cycles.sample_clamp_indirect = 8
     return sight((1.76, 1.66, 1.48), (-0.42, -2.35, 1.24), 85, 2.0)
+
+
+EVENING = {'azimuth': 56, 'distance': 6.2, 'up': 1.8, 'aim': (-0.35, 1.5), 'hfov': 62}
+
+
+def evening(pieces):
+    """The closing picture: the last light behind the house, from close to the window beside the door."""
+    s = bpy.context.scene
+    S.light('night')
+    turn = math.radians(EVENING['azimuth'])
+    # The land, turned round so that the cork oaks stand behind the house again.
+    before = set(bpy.data.objects)
+    S.ground()
+    S.meadow(-21.3, turn)
+    S.grove()
+    S.hills()
+    for o in set(bpy.data.objects) - before:
+        if o.parent is None:
+            o.rotation_euler.z += turn
+    S.deck()
+    d = S.Dome(pieces)
+    d.frames()
+    S.skin(d, 'osb')
+    room(tree=False)              # it would stand right in front of the lamp
+    S.living(True, alone=False)
+    in_room = Matrix.Rotation(A, 4, 'Z')
+    for at, watts in (((-0.48, -0.93, 1.66), 60), ((-2.15, -0.2, 1.75), 26), ((1.5, -0.2, 1.5), 22), ((0.2, 0.3, 2.3), 18)):
+        S.point(in_room @ Vector(at), watts)
+    return outside(**EVENING)
+
+
+def outside(azimuth, distance, up, aim, hfov):
+    """A camera round the house: `up` metres above the deck, aimed `aim` metres to the right of the middle and up."""
+    a = math.radians(azimuth)
+    away = Vector((math.sin(a), -math.cos(a), 0))
+    right = Vector((math.cos(a), math.sin(a), 0))
+    c = bpy.data.cameras.new('Camera')
+    o = S.add('Camera', c)
+    o.location = away * distance + Vector((0, 0, up))
+    o.rotation_euler = (right * aim[0] + away * 2.2 + Vector((0, 0, aim[1])) - o.location).to_track_quat('-Z', 'Y').to_euler()
+    c.sensor_fit = 'HORIZONTAL'
+    c.angle = math.radians(hfov)
+    c.clip_start, c.clip_end = 0.05, 4000
+    bpy.context.scene.camera = o
+    return o
 
 
 def joint(pieces):

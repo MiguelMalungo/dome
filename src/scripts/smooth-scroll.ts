@@ -14,9 +14,11 @@ export function startSmoothScroll() {
     const el = document.getElementById(decodeURIComponent(url.hash.slice(1)));
     if (!el) return;
     e.preventDefault();
+    // Measured here: straight after a jump of the browser's own (focus, find in page) Lenis still remembers the old place.
+    const way = el.getBoundingClientRect().top - parseFloat(getComputedStyle(el).scrollMarginTop);
     // Long jumps skip across the scenes in between instead of dragging the visitor through them.
-    const far = Math.abs(el.getBoundingClientRect().top) > innerHeight * 3;
-    lenis.scrollTo(el, far ? { immediate: true, force: true } : { duration: 1.2, force: true });
+    const far = Math.abs(way) > innerHeight * 3;
+    lenis.scrollTo(scrollY + way, far ? { immediate: true, force: true } : { duration: 1.2, force: true });
     history.pushState(null, '', url.hash);
     // Keyboard and screen-reader users continue from the section, not from the link.
     if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1');

@@ -2,8 +2,9 @@
 // the old photo on one side and the new one on the other. Any triangle can become a window.
 import { Matrix4, Scene, Vector3, type WebGLRenderer } from 'three';
 import { mergePieces, Pose } from './batch';
-import { isPentagon } from './HeroAct';
-import { Backdrop, hash, loadPhoto, openings, PhotoPieces, pickPiece, smooth } from './photo';
+import { hash, smooth } from './curves';
+import { inPentagon } from './geometry';
+import { Backdrop, loadPhoto, openings, PhotoPieces, pickPiece } from './photo';
 import { buildPieces, FLIP_Z, type PieceData } from './pieces';
 import { CROPS, facing, fitToPhoto, photoBox, photoMatrix, refCamera, SUN } from './plate';
 import { porchCover } from './porch';
@@ -113,7 +114,11 @@ export class CoversAct implements Act {
     return this.cover === 'glass' ? 'glass' : this.windows[i] ? 'panes' : this.cover;
   }
   get windowCount() {
-    return this.cover === 'glass' ? 105 : this.windows.filter(Boolean).length;
+    return this.cover === 'glass' ? 105 : this.windowList.length;
+  }
+  /** The triangles turned into windows, by their number in the kit. */
+  get windowList() {
+    return this.windows.flatMap((on, i) => (on ? [i] : []));
   }
 
   async setCover(cover: Cover) {
@@ -129,7 +134,7 @@ export class CoversAct implements Act {
   }
 
   usePreset(preset: Preset, animate = true) {
-    this.windows = this.pieces.map((p) => (preset === 'pentagons' ? p.corners.some((c) => isPentagon(c) && Math.abs(c[1] - 0.63) < 0.02) : preset === 'sky' ? p.ring >= 4 : false));
+    this.windows = this.pieces.map((p) => (preset === 'pentagons' ? inPentagon(p.corners) : preset === 'sky' ? p.ring >= 4 : false));
     if (animate) this.sweep(null);
     else this.shown = this.pieces.map((_, i) => this.keyOf(i));
     this.dirty = true;

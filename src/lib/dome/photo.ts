@@ -91,6 +91,7 @@ const PIECE_FRAG = /* glsl */ `
   precision highp float;
   uniform sampler2D tDay0, tDay1, tDay2, tDay3, tDay4, tNight0, tNight1, tNight2, tNight3, tNight4;
   uniform vec4 uRect[5]; // the part of the photo a source holds: left, top, 1 / width, 1 / height
+  uniform int uStandIn; // the source that has the other piece's part
   uniform vec3 uLining, uAccent, uSun;
   uniform float uSettle; // 1: sources 2 and up have become photo 0
   varying vec3 vFront;
@@ -159,7 +160,7 @@ const PIECE_FRAG = /* glsl */ `
     } else {
       c = pick(src, front, fx, fy);
       if (src > 1 && uSettle > 0.0) c = mix(c, pick(0, front, fx, fy), uSettle);
-      if (vN.z > 0.0) c = mix(c, pick(0, stand, sx, sy), vN.z);
+      if (vN.z > 0.0) c = mix(c, pick(uStandIn, stand, sx, sy), vN.z);
     }
     c *= vS.z;
     float solid = 1.0;
@@ -189,6 +190,7 @@ export class PhotoPieces extends Mesh<BufferGeometry, ShaderMaterial> {
       uOpenings: { value: 0 },
       uRect: { value: Array.from({ length: SOURCES }, () => new Vector4(0, 0, 1, 1)) },
       uSettle: { value: 0 },
+      uStandIn: { value: 0 },
       uSun: { value: SUN },
       uLining: { value: new Color().setRGB(0.87, 0.68, 0.45) },
       uAccent: { value: new Color().setRGB(0.89, 0.68, 0.26) },
@@ -328,14 +330,3 @@ export function pickPiece(pieces: PieceData[], camera: PerspectiveCamera, x: num
   }
   return best;
 }
-
-export const smooth = (a: number, b: number, x: number) => {
-  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-};
-export const ramp = (a: number, b: number, x: number) => Math.min(1, Math.max(0, (x - a) / (b - a)));
-/** Stable pseudo-random number per piece. */
-export const hash = (i: number, k: number) => {
-  const x = Math.sin(i * 127.1 + k * 311.7) * 43758.5453;
-  return x - Math.floor(x);
-};

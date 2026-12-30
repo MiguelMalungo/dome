@@ -30,7 +30,7 @@ import {
   type WebGLRenderer,
 } from 'three';
 import { mergePieces, Pose, POSE_GLSL } from './batch';
-import { hash, ramp, smooth } from './photo';
+import { hash, ramp, smooth } from './curves';
 import { buildPieces, DEPTH, type PieceData } from './pieces';
 import { PERSON } from './person';
 import type { Act } from './stage';
@@ -111,6 +111,20 @@ const SHADOW_FRAG = /* glsl */ `
     gl_FragColor = vec4(uColor, 1.0);
   }
 `;
+
+/**
+ * How each page looks at the table: turned how far, from how high up (both in radians), how much of it across the
+ * drawing's room (sphere radii), and how far what is on it stands right of and above the middle. The first page also
+ * follows the size of the dome.
+ */
+const VIEWS = [
+  { turn: 0.42, tilt: 0.3, across: 1.05, right: -0.1, up: 0.14 },
+  { turn: 0.3, tilt: 0.86, across: 3.2, right: 0.05, up: -0.08 },
+  { turn: 0.42, tilt: 0.88, across: 3.9, right: 0.02, up: 0.16 },
+  { turn: -0.46, tilt: 0.36, across: 2.5, right: 0.02, up: 0.3 },
+];
+/** When the view goes over to pages 2, 3 and 4. */
+const TURNS = [[1, 1.45], [2, 2.4], [3.05, 3.65]] as const;
 
 interface Slot {
   x: number;
@@ -252,34 +266,32 @@ export class ManualAct implements Act {
     this.yaw += this.spin * dt;
     this.spin *= Math.exp(-dt * 4);
     const idle = Math.sin(this.time * 0.32) * 0.16;
-    const base = 0.42 + smooth(1, 1.55, p) * 0.12 - smooth(3, 3.72, p) * 0.5;
-    this.frame(base + idle + this.yaw, p);
+    this.frame(idle + this.yaw, p);
     this.place(p);
     return true;
   }
 
-  private frame(azimuth: number, p: number) {
-    const el = 0.3 + smooth(1, 1.45, p) * 0.52 - smooth(2, 2.4, p) * 0.2 - smooth(3.05, 3.6, p) * 0.24;
-    const c = this.camera;
-    c.position.set(Math.sin(azimuth) * Math.cos(el), Math.sin(el), Math.cos(azimuth) * Math.cos(el)).multiplyScalar(6);
-    // How much of the drawing table is in view, in sphere radii. A small dome is seen from closer by, though it
-    // still grows on the page from one size to the next; the person beside it keeps the scale honest.
+  private frame(turned: number, p: number) {
     const s = this.size / 6;
-    const apart = smooth(1, 1.4, p);
-    const view = (1.55 + s * 1.28) * (1 - apart) + 3.4 * apart + smooth(2, 2.35, p) * 1.05 - smooth(3.2, 3.65, p) * 1.55;
-    const midY = (0.1 + s * 0.5) * (1 - apart) + 0.12 * apart + smooth(3, 3.55, p) * 0.32;
+    // A small dome is seen from closer by, though it still grows on the page from one size to the next; the person
+    // beside it keeps the scale honest.
+    const v = { ...VIEWS[0], across: VIEWS[0].across + s * 1.5, up: VIEWS[0].up + s * 0.24 };
+    TURNS.forEach(([from, to], i) => {
+      const t = smooth(from, to, p);
+      for (const k of Object.keys(v) as (keyof typeof v)[]) v[k] += (VIEWS[i + 1][k] - v[k]) * t;
+    });
+    const azimuth = v.turn + turned;
+    const c = this.camera;
+    c.position.set(Math.sin(azimuth) * Math.cos(v.tilt), Math.sin(v.tilt), Math.cos(azimuth) * Math.cos(v.tilt)).multiplyScalar(6);
     c.lookAt(0, 0, 0);
-    c.position.y += midY;
-    const half = view / 2;
+    const half = v.across / 2;
     const free = this.h - this.head;
     const aspect = (this.w * this.room) / free;
     const [hw, hh] = aspect > 1.12 ? [half * 0.9 * aspect, half * 0.9] : [half, half / aspect];
-    // The first page leans left, to make room for the person; the stacks reach further left than the dome, and lean right.
-    const aside = 0.17 * apart * (1 - smooth(2, 2.3, p)) - 0.1 * (1 - apart);
-    c.left = -hw - aside;
-    c.right = -hw - aside + (2 * hw) / this.room;
-    c.top = hh * (1 + (2 * this.head) / free);
-    c.bottom = -hh;
+    c.left = -hw - v.right;
+    c.right = c.left + (2 * hw) / this.room;
+    c.top = hh * (1 + (2 * this.head) / free) + v.up;
+    c.bottom = -hh + v.up;
     c.updateProjectionMatrix();
     c.updateMatrixWorld();
 
@@ -319,8 +331,8 @@ export class ManualAct implements Act {
       const k = this.order[i] / 105;
       // Where it lies in its stack, first in the middle, later around the base.
       const arc = -2.05 + (slot.stack / 14) * 4.1 + Math.PI;
-      const ax = Math.sin(arc) * 1.86;
-      const az = Math.cos(arc) * 1.86;
+      const ax = Math.sin(arc) * 1.68;
+      const az = Math.cos(arc) * 1.68;
       const y = (slot.level + 1) * DEPTH * 1.03;
       from.set(slot.x + (ax - slot.x) * aside, y, slot.z + (az - slot.z) * aside);
       q.setFromAxisAngle(UP, slot.yaw + (arc - slot.yaw) * aside).multiply(LYING);

@@ -152,6 +152,10 @@ a:hover {
 .section {
   padding-block: var(--section);
 }
+/* A link to a section brings its title up under the header, not the empty space above it. */
+:is(.section, .covers)[id] {
+  scroll-margin-top: calc(var(--header) + 24px - var(--section));
+}
 .lead {
   font-size: var(--step-1);
   line-height: 1.4;
@@ -168,11 +172,12 @@ a:hover {
 }
 
 /* Buttons carry a triangle: down to a section further on, sideways to another page. Point at one and the triangle
-   grows, by its own slope, until it floods the button; its double turns over on top, like a panel, and still points
+   grows, the way it points, until it floods the button; its double turns over on top, like a panel, and still points
    the same way. */
 .btn {
   --end: 1.15rem; /* from the triangle to the edge */
   --x: calc(100% - var(--end) - 0.475em); /* its middle */
+  --flood: polygon(calc(var(--x) - 676px) -190px, calc(var(--x) + 676px) -190px, var(--x) calc(100% + 924px));
   position: relative;
   isolation: isolate;
   display: inline-flex;
@@ -219,7 +224,7 @@ a:hover {
     color: var(--btn-over, var(--deep));
   }
   .btn:hover::before {
-    clip-path: polygon(calc(var(--x) - 676px) -190px, calc(var(--x) + 676px) -190px, var(--x) calc(100% + 924px));
+    clip-path: var(--flood);
   }
   .btn:hover::after {
     background: var(--btn-over-mark, var(--deep));
@@ -230,7 +235,7 @@ a:hover {
   color: var(--btn-over, var(--deep));
 }
 .btn:is(:focus-visible, :active)::before {
-  clip-path: polygon(calc(var(--x) - 676px) -190px, calc(var(--x) + 676px) -190px, var(--x) calc(100% + 924px));
+  clip-path: var(--flood);
 }
 .btn:is(:focus-visible, :active)::after {
   background: var(--btn-over-mark, var(--deep));
@@ -260,9 +265,11 @@ a:hover {
 }
 .btn--on {
   --x: calc(100% - var(--end) - 0.41em);
+  --flood: polygon(calc(var(--x) - 600px) calc(50% - 1040px), calc(var(--x) + 1200px) 50%, calc(var(--x) - 600px) calc(50% + 1040px));
 }
 .btn--back {
   --x: calc(var(--end) + 0.41em);
+  --flood: polygon(calc(var(--x) + 600px) calc(50% - 1040px), calc(var(--x) - 1200px) 50%, calc(var(--x) + 600px) calc(50% + 1040px));
   flex-direction: row-reverse;
   padding-inline: var(--end) 1.35rem;
 }

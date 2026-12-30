@@ -1,5 +1,5 @@
 #!/bin/sh
-# Renders the 19 master photos into a folder. Photos already there are skipped, so it can be stopped and
+# Renders the 20 master photos into a folder. Photos already there are skipped, so it can be stopped and
 # picked up again; delete one to have it made afresh. Slow: leave it running.
 #
 # With the Blender app (blender.org, 5.2 or newer):
@@ -41,9 +41,10 @@ shot hero-frame-ghost frame --light day   --res 2400 --samples 64 --ghost
 # Its last moments: the front wall with every panel on, and the porch by itself (DOOR in plates.mjs has the same crop).
 shot hero-osb-shut    osb   --light day   --res 2400 --samples 72 --no-porch --crop 0.585,0.385,0.855,0.63
 shot hero-porch       porch --light day   --res 2400 --samples 72 --crop 0.585,0.385,0.855,0.63
-# The room, and six triangles meeting at one point.
-shot inside           inside --res 2600 --aspect 1.8 --samples 160
-shot joint            joint  --res 1600 --aspect 1.5 --samples 144
+# The room, the room seen from outside at dusk, and six triangles meeting at one point.
+shot inside           inside  --res 2600 --aspect 1.8 --samples 160
+shot evening          evening --res 2400 --aspect 2 --samples 200
+shot joint            joint   --res 1600 --aspect 1.5 --samples 144
 
 # The covers: closer, one photo per skin, day and night. "panes" is the dome glazed all over, for the windows.
 cover() {

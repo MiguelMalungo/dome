@@ -22,10 +22,14 @@ const PLATES = {
   'hero-frame-ghost': HERO,
   'hero-osb': HERO,
   'hero-osb-night': HERO,
-  // Two pictures from cameras of their own (blender/interior.py). Phones get the middle of the room: door, table, lamp.
+  // Pictures from cameras of their own (blender/interior.py). Phones get the middle: door, table and lamp, or the window.
   inside: [
     { id: 'wide', widths: [1600, 2400], q: [50, 72] },
     { id: 'tall', crop: [0.342, 0, 0.4444, 1], widths: [900], q: [50, 72] },
+  ],
+  evening: [
+    { id: 'wide', widths: [1600, 2400], q: [50, 72] },
+    { id: 'tall', crop: [0.282, 0, 0.5, 1], widths: [900], q: [50, 72] },
   ],
   joint: [{ id: 'near', widths: [640, 1080], q: [52, 74] }],
   ...Object.fromEntries(['frame', 'osb', 'panes', 'cork', 'fabric', 'glass'].flatMap((c) => [[`cover-${c}`, COVER], [`cover-${c}-night`, COVER]])),
@@ -33,6 +37,7 @@ const PLATES = {
 
 // Night photos: the shadows come up, so that wood and cork keep their grain. The same curve for all of
 // them, because the live dome mixes triangles from several photos.
+const atNight = (name) => name.endsWith('-night') || name === 'evening';
 const LIFT = Uint8Array.from({ length: 256 }, (_, v) => Math.min(255, Math.round(v * (1 + 1.2 * Math.exp(-v / 40)))));
 // Two thick cork boards leave a sliver of sky between them on the outline: closed with the cork beside it.
 const SLIVER = { area: [[0.6867, 0.2884], [0.6904, 0.2913], [0.6833, 0.3]], like: [0.677, 0.2867] };
@@ -47,14 +52,14 @@ async function master(name, file) {
     img = img.composite([{ input: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><polygon points="${points}" fill="${fill}"/></svg>`) }]).removeAlpha();
   }
   const { data, info } = await img.raw().toBuffer({ resolveWithObject: true });
-  if (name.endsWith('-night')) for (let i = 0; i < data.length; i++) data[i] = LIFT[data[i]];
+  if (atNight(name)) for (let i = 0; i < data.length; i++) data[i] = LIFT[data[i]];
   return { data, raw: { width: info.width, height: info.height, channels: info.channels } };
 }
 
 // A gentle print grade, the same for every photo so they stay interchangeable.
 // Indoors the wood already warms everything, so there the colour comes down a little instead.
 const grade = (img, name) =>
-  name === 'inside' ? img.modulate({ saturation: 0.9 }).linear(1.1, -12) : img.modulate({ saturation: 1.08 }).linear(1.06, name.endsWith('-night') ? 0 : -4);
+  name === 'inside' ? img.modulate({ saturation: 0.9 }).linear(1.1, -12) : img.modulate({ saturation: 1.08 }).linear(1.06, atNight(name) ? 0 : -4);
 
 // The house at dusk with the logo, 1200 × 630.
 async function share(dir) {

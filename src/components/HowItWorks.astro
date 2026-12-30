@@ -45,9 +45,8 @@ const beams = (o: number[][], i: number[][]) => [0, 1, 2].map((e) => poly([o[e],
         </div>
       </div>
       <p class="tally" data-tally aria-hidden="true">
-        <span class="note">{c.ring} <span data-ring>1</span> {c.of} 5</span>
         <b data-placed>0</b>
-        <span class="note">{c.placed}</span>
+        <span class="note">{c.placed}<span class="which">, {c.ring} <span data-ring>1</span> {c.of} 5</span></span>
       </p>
       <nav class="pages" aria-label={c.eyebrow}>
         {
@@ -225,8 +224,8 @@ const beams = (o: number[][], i: number[][]) => [0, 1, 2].map((e) => poly([o[e],
   /* Under the dimension line in the first drawing (scripts/photos/stills.mjs prints where). */
   .measure {
     position: absolute;
-    left: 46.7%;
-    top: 89.5%;
+    left: 46.4%;
+    top: 85.4%;
     translate: -50% 0;
     font-size: 1.25rem;
     font-weight: 700;
@@ -354,6 +353,11 @@ const beams = (o: number[][], i: number[][]) => [0, 1, 2].map((e) => poly([o[e],
   :global(.stage) .walk {
     --leg: 85svh;
     height: calc(4 * var(--leg) + 100svh);
+  }
+  @media (max-width: 640px) {
+    :global(.stage) .walk {
+      --leg: 70svh; /* a thumb travels less */
+    }
   }
   :global(.stage) .mark {
     top: calc((var(--i) + 0.5) * var(--leg));
@@ -539,6 +543,12 @@ const beams = (o: number[][], i: number[][]) => [0, 1, 2].map((e) => poly([o[e],
       margin-left: -1.42rem;
     }
   }
+  @media (max-height: 380px) {
+    :global(.stage) .text p {
+      font-size: 1rem;
+      line-height: 1.36;
+    }
+  }
 
   .size,
   .drag {
@@ -553,10 +563,26 @@ const beams = (o: number[][], i: number[][]) => [0, 1, 2].map((e) => poly([o[e],
     font-weight: 700;
     white-space: nowrap;
   }
+  /* Under the middle of the drawing; the two triangles show which way to drag. */
   .drag {
-    right: 45%;
-    bottom: 28px;
+    left: calc(var(--room) * 50%);
+    bottom: 22px;
+    translate: -50% 0;
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
     color: var(--muted);
+  }
+  .drag::before,
+  .drag::after {
+    content: '';
+    width: 0.56rem;
+    height: 0.65rem;
+    background: var(--ochre);
+    clip-path: polygon(0 50%, 100% 0, 100% 100%);
+  }
+  .drag::after {
+    scale: -1 1;
   }
   @media (max-width: 900px), (max-height: 500px) {
     .drag {
@@ -564,15 +590,14 @@ const beams = (o: number[][], i: number[][]) => [0, 1, 2].map((e) => poly([o[e],
     }
   }
 
-  /* The count while the rings go up: beside the page numbers when stacked, in the corner of the drawing otherwise. */
+  /* The count while the rings go up: beside the page numbers when stacked, under the words otherwise. */
   :global(.stage) .tally {
     grid-area: 3 / 1;
     align-self: end;
     justify-self: end;
+    z-index: 1;
     display: grid;
-    grid-template-columns: 1fr auto;
-    column-gap: 0.6rem;
-    align-items: baseline;
+    gap: 0.35rem;
     margin-right: var(--gutter);
     text-align: right;
     pointer-events: none;
@@ -583,39 +608,47 @@ const beams = (o: number[][], i: number[][]) => [0, 1, 2].map((e) => poly([o[e],
     opacity: 1;
   }
   .tally b {
-    font-size: 2.25rem;
+    font-size: 3.25rem;
     font-weight: 800;
     letter-spacing: -0.045em;
-    line-height: 0.9;
+    line-height: 0.8;
     font-variant-numeric: tabular-nums;
-  }
-  .tally .note:last-child {
-    grid-column: 1 / -1;
-  }
-  @media (max-width: 350px) {
-    .tally .note:first-child {
-      visibility: hidden;
-    }
   }
   @media (min-width: 901px), (min-aspect-ratio: 5/4) {
     :global(.stage) .tally {
-      position: relative;
-      z-index: 1;
-      grid-area: 1 / 1 / -1 / -1;
+      grid-area: 5 / 2;
       justify-self: start;
-      grid-template-columns: auto;
-      margin: 0 0 24px var(--gutter);
+      gap: 0.8rem;
+      margin: clamp(18px, 4.4svh, 52px) var(--gutter) clamp(16px, 3svh, 36px) clamp(12px, 2vw, 40px);
       text-align: left;
     }
     .tally b {
-      margin-left: -0.05em;
-      font-size: clamp(2.75rem, 12svh, 8rem);
-      line-height: 0.95;
+      margin-left: -0.055em;
+      font-size: clamp(3.5rem, 17svh, 13rem); /* as large as the count in the opening scene */
     }
   }
-  @media (max-height: 500px) {
+  /* No room under the words in a low window: back beside the page numbers. */
+  @media (min-width: 901px) and (max-height: 600px), (min-aspect-ratio: 5/4) and (max-height: 600px) {
     :global(.stage) .tally {
-      margin-bottom: 12px;
+      grid-area: 3 / 2;
+      justify-self: end;
+      gap: 0.3rem;
+      margin: 0 var(--gutter) clamp(14px, 2.6svh, 28px) 0;
+      text-align: right;
+    }
+    .tally b {
+      margin-left: 0;
+      font-size: 2.5rem;
+    }
+  }
+  @media (max-width: 420px), (min-aspect-ratio: 5/4) and (max-width: 1100px) and (max-height: 600px) {
+    .which {
+      display: none;
+    }
+  }
+  @media (min-aspect-ratio: 5/4) and (max-width: 700px) {
+    .tally .note {
+      font-size: 0.875rem;
     }
   }
 </style>

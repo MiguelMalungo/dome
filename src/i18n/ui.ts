@@ -74,7 +74,7 @@ const pt = {
         alt: 'Desenho da estrutura completa do domo, montada sobre a plataforma',
       },
     ],
-    ring: 'Anel',
+    ring: 'anel',
     of: 'de',
     placed: 'triângulos no lugar',
     drag: 'Arraste para rodar',
@@ -106,7 +106,7 @@ const pt = {
   },
   inside: {
     title: '28 m² sem um único pilar.',
-    text: 'A D’OME 6 por dentro, com 3,6 m de altura ao centro. Os triângulos sustentam-se uns aos outros, por isso as divisões ficam onde quiser.',
+    text: 'O D’OME 6 por dentro, com 3,6 m de altura ao centro. Os triângulos sustentam-se uns aos outros, por isso as divisões ficam onde quiser. Imagem ilustrativa, feita a partir da geometria real.',
     alt: 'Interior de um domo de 6 m com a estrutura de madeira à vista: duas janelas em pentágono viradas para o prado, a porta entre elas, uma mesa redonda com quatro cadeiras, uma cozinha verde e um sofá',
   },
   covers: {
@@ -279,6 +279,8 @@ const pt = {
     mixed: 'Combinado',
     config: 'A sua escolha',
     clear: 'Retirar',
+    design: 'Escolher as janelas, uma a uma',
+    either: 'ou',
     consent: 'Aceito que a D’OME use estes dados apenas para responder ao meu pedido.',
     submit: 'Enviar pedido',
     required: 'obrigatório',
@@ -340,6 +342,7 @@ const pt = {
   },
   footer: {
     tagline: 'Domos geodésicos em madeira',
+    alt: 'Um D’OME 6 ao anoitecer, visto de fora: pela janela em pentágono veem-se a mesa, a cozinha e a estante, com a luz acesa',
     images: 'As imagens são ilustrações criadas a partir da geometria real dos nossos domos.',
     privacy: 'Privacidade',
     rights: 'Todos os direitos reservados.',
@@ -414,7 +417,7 @@ const en: typeof pt = {
         alt: 'Drawing of the complete dome structure standing on its platform',
       },
     ],
-    ring: 'Ring',
+    ring: 'ring',
     of: 'of',
     placed: 'triangles in place',
     drag: 'Drag to turn',
@@ -446,7 +449,7 @@ const en: typeof pt = {
   },
   inside: {
     title: '28 m² and not one pillar.',
-    text: 'The D’OME 6 from inside, 3.6 m high in the middle. The triangles hold each other up, so the rooms go wherever you like.',
+    text: 'The D’OME 6 from inside, 3.6 m high in the middle. The triangles hold each other up, so the rooms go wherever you like. The picture is an illustration, made from the real geometry.',
     alt: 'Inside a 6 m dome with its wooden structure in view: two pentagon windows onto the meadow with the door between them, a round table with four chairs, a green kitchen and a sofa',
   },
   covers: {
@@ -618,6 +621,8 @@ const en: typeof pt = {
     mixed: 'Combined',
     config: 'Your choice',
     clear: 'Remove',
+    design: 'Choose the windows, one by one',
+    either: 'or',
     consent: 'I agree that D’OME may use this information only to reply to my request.',
     submit: 'Send request',
     required: 'required',
@@ -679,6 +684,7 @@ const en: typeof pt = {
   },
   footer: {
     tagline: 'Wooden geodesic domes',
+    alt: 'A D’OME 6 at dusk, seen from outside: through the pentagon window you can see the table, the kitchen and the bookshelves, with the lights on',
     images: 'The pictures are illustrations made from the real geometry of our domes.',
     privacy: 'Privacy',
     rights: 'All rights reserved.',

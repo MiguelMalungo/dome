@@ -1,5 +1,5 @@
 ---
-// A short message beside the dome: whole when all went well, one triangle short when a page is missing.
+// A short message beside a dome. By default that is one triangle short: the page for a missing page.
 import { facets, path } from '../lib/drawing';
 
 interface Props {
@@ -7,12 +7,11 @@ interface Props {
   text: string;
   back: string;
   href: string;
-  whole?: boolean;
 }
-const { title, text, back, href, whole = false } = Astro.props;
+const { title, text, back, href } = Astro.props;
 const dome = facets('front');
 // The gap: a large triangle, facing the reader, a little above the middle.
-const gap = whole ? -1 : dome.reduce((best, f) => {
+const gap = dome.reduce((best, f) => {
   const score = (g: (typeof dome)[number]) => {
     const [x, y] = [0, 1].map((k) => g.points.reduce((s, p) => s + p[k], 0) / 3);
     return Math.hypot(x - 0.28, y + 0.62);
@@ -21,8 +20,7 @@ const gap = whole ? -1 : dome.reduce((best, f) => {
 }, dome[0]).index;
 // It fell beside the dome: turned so that one side lies flat on the ground.
 const fallen = (() => {
-  const f = dome.find((d) => d.index === gap);
-  if (!f) return '';
+  const f = dome.find((d) => d.index === gap)!;
   const [a, b, c] = f.points.map((p) => p.map((v) => v * 100));
   const [cx, cy] = [0, 1].map((k) => (a[k] + b[k] + c[k]) / 3);
   const side = Math.atan2(b[1] - a[1], b[0] - a[0]);
@@ -41,11 +39,13 @@ const fallen = (() => {
     <a class="btn btn--back" href={href}>{back}</a>
     <slot />
   </div>
-  <svg viewBox={whole ? '-112 -134 232 142' : '-108 -134 260 142'} aria-hidden="true" data-dome>
-    {dome.filter((f) => f.index !== gap).map((f) => <path class={`${f.type} t${f.tone}`} d={path(f, 100)} />)}
-    {dome.filter((f) => f.index === gap).map((f) => <path class="loose" style={fallen} d={path(f, 100)} />)}
-    <path class="ground" d={whole ? 'M-112 0H120' : 'M-108 0H152'}></path>
-  </svg>
+  <slot name="picture">
+    <svg viewBox="-108 -134 260 142" aria-hidden="true">
+      {dome.filter((f) => f.index !== gap).map((f) => <path class={`${f.type} t${f.tone}`} d={path(f, 100)} />)}
+      {dome.filter((f) => f.index === gap).map((f) => <path class="loose" style={fallen} d={path(f, 100)} />)}
+      <path class="ground" d="M-108 0H152"></path>
+    </svg>
+  </slot>
 </section>
 
 <style>
@@ -97,39 +97,6 @@ const fallen = (() => {
   }
   .B.t2 {
     fill: #ebbd5e;
-  }
-  /* Dressed in the cover somebody asked about (ThanksPage.astro). */
-  svg[data-cover='osb'] {
-    --t0: #c39459;
-    --t1: #dcb67c;
-    --t2: #ecd2a3;
-  }
-  svg[data-cover='cork'] {
-    --t0: #4a3525;
-    --t1: #644a35;
-    --t2: #84654c;
-  }
-  svg[data-cover='fabric'] {
-    --t0: #cdc4b1;
-    --t1: #e6dfd0;
-    --t2: #fbf8f0;
-  }
-  svg[data-cover='glass'] {
-    --t0: #93b1b6;
-    --t1: #b6ced1;
-    --t2: #dceaea;
-  }
-  svg[data-cover] .t0 {
-    fill: var(--t0);
-  }
-  svg[data-cover] .t1 {
-    fill: var(--t1);
-  }
-  svg[data-cover] .t2 {
-    fill: var(--t2);
-  }
-  svg[data-cover='cork'] path {
-    stroke: var(--wood);
   }
   /* The missing one lies on the grass beside the dome. */
   .loose {

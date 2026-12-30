@@ -1,0 +1,182 @@
+---
+// The dome somebody is asking about: its size beside a person of 1.75 m, its cover and its windows. The quote form keeps
+// it up to date and the thank-you page shows it once more (src/scripts/your-dome.ts). It stands the way the photos show
+// it, so that windows picked in “Revestimentos” come out in the same places.
+import { models } from '../config';
+import { t, type Lang } from '../i18n/ui';
+import { facets, outline, path } from '../lib/drawing';
+import { sphereRadius } from '../lib/dome/geometry';
+import { PERSON } from '../lib/dome/person';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+const widest = Math.max(...models.map((m) => m.diameter));
+const M = 100; // drawing units per metre
+const R = sphereRadius(widest) * M; // everything is drawn for the largest model and scaled down
+const TURN = 0; // as in the photos
+const dome = facets('front', TURN);
+const xs = dome.flatMap((f) => f.points.map(([x]) => x * R));
+const [left, right] = [Math.min(...xs), Math.max(...xs)];
+const PERSON_AT = 0.42 * M; // from the wall to the middle of the person
+const box = { x: left - 2, y: -1.18 * R - 4, w: right - left + PERSON_AT + 0.27 * M + 4, h: 1.18 * R + 34 };
+const body = PERSON.body.map(([x, y]) => `${(x * M).toFixed(1)},${(-y * M).toFixed(1)}`).join(' ');
+const any = models.map((m) => m.diameter).join(', ').replace(/, (\d+)$/, ` ${t(lang).quote.either} $1 m`);
+/** A cover changes in a wave from the sunny side, like the live one. */
+const wave = (points: [number, number][]) => {
+  const [x, y] = [0, 1].map((k) => points.reduce((s, p) => s + p[k], 0) / 3);
+  return Math.round(((x * 0.8 + y * 0.45 + 1.4) / 2.2) * 420);
+};
+---
+
+<div class="yours" data-yours data-size="" data-cover="" style={`--left:${left.toFixed(1)}px;--right:${right.toFixed(1)}px;--at:${PERSON_AT}px;--centre:${(((-box.x) / box.w) * 100).toFixed(2)};--start:${((2 / box.w) * 100).toFixed(2)}`}>
+  <svg viewBox={[box.x, box.y, box.w, box.h].map((v) => v.toFixed(1)).join(' ')} aria-hidden="true">
+    <g class="dome">
+      {dome.map((f) => <path class:list={[`t${f.tone}`, f.type, { low: f.ring < 3, pentagon: f.pentagon }]} data-i={f.index} d={path(f, R)} style={`--d:${wave(f.points)}ms`} />)}
+    </g>
+    <g class="others">
+      {models.filter((m) => m.diameter !== 6).map((m) => <path d={outline((R * m.diameter) / widest, TURN)} />)}
+    </g>
+    <path class="across" d={`M${(-widest / 2) * M} 14v12m0 -6H${(widest / 2) * M}m0 -6v12`} />
+    <g class="person">
+      <circle cx={PERSON.head.x * M} cy={-PERSON.head.y * M} r={PERSON.head.r * M} />
+      <polygon points={body} />
+    </g>
+  </svg>
+  <p class="size note" aria-hidden="true"><span data-size-label data-any={any}>{any}</span></p>
+</div>
+
+<style>
+  .yours {
+    /* --k: how large the dome is, --c: how large the place it stands in is; 1 is the largest model. */
+    --k: 0.75;
+    --c: 1;
+    container-type: inline-size;
+    width: 100%;
+  }
+  .yours[data-size='4'] {
+    --k: 0.5;
+    --c: 0.5;
+  }
+  .yours[data-size='6'] {
+    --k: 0.75;
+    --c: 0.75;
+  }
+  .yours[data-size='8'] {
+    --k: 1;
+  }
+  svg {
+    width: 100%;
+    height: auto;
+    overflow: visible;
+  }
+  /* Whatever its size, a dome starts at the left edge, and the person stands beside it. */
+  .dome,
+  .others,
+  .across,
+  .person {
+    --x: calc((1 - var(--c)) * var(--left));
+    transition: transform 0.7s var(--lock);
+  }
+  .dome {
+    transform: translateX(var(--x)) scale(var(--k));
+  }
+  .across {
+    transform: translateX(var(--x)) scaleX(var(--c));
+  }
+  .person {
+    transform: translateX(calc(var(--x) + var(--c) * var(--right) + var(--at)));
+    fill: var(--ink);
+  }
+  path {
+    fill: none;
+    stroke: var(--ink);
+    stroke-width: 1.2;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+  }
+  /* Until a size is chosen, the other two are there in outline. */
+  .others path {
+    stroke-width: 1.5;
+    stroke-dasharray: 5 5;
+  }
+  .others,
+  .across {
+    transition:
+      transform 0.7s var(--lock),
+      opacity 0.3s;
+  }
+  .yours:not([data-size='']) .others,
+  .yours[data-size=''] .across {
+    opacity: 0;
+  }
+  .size {
+    display: grid;
+    margin-top: 0.1rem;
+    font-weight: 700;
+  }
+  .size span {
+    justify-self: start;
+    white-space: nowrap;
+    transform: translateX(calc((var(--c) * (var(--centre) - var(--start)) + var(--start)) * 1cqw - 50%));
+    transition: transform 0.7s var(--lock);
+  }
+
+  /* The bare structure: triangles A in wood, B in ochre. */
+  .A.t0 {
+    --fill: #c49a69;
+  }
+  .A.t1 {
+    --fill: #dcb688;
+  }
+  .A.t2 {
+    --fill: #efd4ab;
+  }
+  .B.t0 {
+    --fill: #b87f1b;
+  }
+  .B.t1 {
+    --fill: var(--ochre);
+  }
+  .B.t2 {
+    --fill: #ebbd5e;
+  }
+  .dome path {
+    fill: var(--fill);
+    transition: fill 0.25s var(--d);
+  }
+  /* The covers, in the colours they have in the photos. */
+  .yours:is([data-cover='osb'], [data-cover='mixed']) {
+    --t0: #82603c;
+    --t1: #a87a49;
+    --t2: #cd9860;
+  }
+  .yours[data-cover='cork'],
+  .yours[data-cover='mixed'] .low {
+    --t0: #3f2c1d;
+    --t1: #5d412b;
+    --t2: #7c593b;
+  }
+  .yours[data-cover='fabric'] {
+    --t0: #cdc4b1;
+    --t1: #e6dfd0;
+    --t2: #fbf8f0;
+  }
+  .yours[data-cover='glass'],
+  .yours[data-cover='mixed'] .pentagon,
+  .yours .is-glass {
+    --t0: #93b1b6;
+    --t1: #b6ced1;
+    --t2: #dceaea;
+  }
+  .yours:not([data-cover='']) .t0 {
+    --fill: var(--t0);
+  }
+  .yours:not([data-cover='']) .t1 {
+    --fill: var(--t1);
+  }
+  .yours:not([data-cover='']) .t2 {
+    --fill: var(--t2);
+  }
+</style>

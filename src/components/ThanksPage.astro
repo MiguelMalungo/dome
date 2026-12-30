@@ -1,7 +1,8 @@
 ---
-// After the quote form: the dome is whole, and what was chosen is said back. The form leaves it in this tab only.
+// After the quote form: the dome that was asked about, and what was chosen said back. The form leaves both in this tab only.
 import Base from '../layouts/Base.astro';
 import MissingPiece from './MissingPiece.astro';
+import YourDome from './YourDome.astro';
 import { t, paths, type Lang } from '../i18n/ui';
 
 interface Props {
@@ -12,7 +13,8 @@ const c = t(lang).thanks;
 ---
 
 <Base lang={lang} page="thanks" title={`${c.title} | D’OME`} noindex>
-  <MissingPiece title={c.title} text={c.text} back={c.back} href={paths[lang].home} whole>
+  <MissingPiece title={c.title} text={c.text} back={c.back} href={paths[lang].home}>
+    <YourDome slot="picture" lang={lang} />
     <div slot="more" class="chosen" data-chosen hidden>
       <h2>{c.chosen}</h2>
       <dl></dl>
@@ -21,16 +23,18 @@ const c = t(lang).thanks;
 </Base>
 
 <script>
+  import { drawYours, type YourDome } from '../scripts/your-dome';
+
   const box = document.querySelector<HTMLElement>('[data-chosen]')!;
   try {
-    const { cover, chosen } = JSON.parse(sessionStorage.getItem('dome:request') ?? '{}') as { cover?: string; chosen?: [string, string][] };
+    const { dome, chosen } = JSON.parse(sessionStorage.getItem('dome:request') ?? '{}') as { dome?: YourDome; chosen?: [string, string][] };
     for (const [label, value] of chosen ?? []) {
       const row = document.createElement('div');
       for (const [tag, text] of [['dt', label], ['dd', value]]) row.appendChild(document.createElement(tag)).textContent = text;
       box.querySelector('dl')!.append(row);
       box.hidden = false;
     }
-    if (cover && ['osb', 'cork', 'fabric', 'glass'].includes(cover)) document.querySelector<SVGElement>('[data-dome]')!.dataset.cover = cover;
+    if (dome) drawYours(document.querySelector<HTMLElement>('[data-yours]')!, dome);
   } catch {
     // Storage is off, or holds something else: a plain thank you.
   }

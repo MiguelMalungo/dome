@@ -20,10 +20,18 @@ export async function startCovers(section: HTMLElement, stage: Stage) {
   await act.load(sets[Math.max(0, chosen)]);
 
   const windowsRow = section.querySelector<HTMLFieldSetElement>('[data-windows]')!;
+  let preset: Preset | undefined;
+  const mark = (value?: Preset) => windowsRow.querySelectorAll('input').forEach((el) => (el.checked = el.value === value));
   const tell = () => {
     const n = act.windowCount;
-    windowsRow.disabled = act.cover === 'glass';
-    const text = act.cover === 'glass' ? words.all : n === 0 ? words.none : n === 1 ? words.one : words.some;
+    // When all of it is glass there are no windows to choose. The choice comes back with the next cover.
+    const glass = act.cover === 'glass';
+    if (glass !== windowsRow.disabled) {
+      if (glass) preset = checked<Preset>('windows');
+      mark(glass ? undefined : preset);
+      windowsRow.disabled = glass;
+    }
+    const text = glass ? words.all : n === 0 ? words.none : n === 1 ? words.one : words.some;
     summary.textContent = text.replace('{cover}', nameOf(act.cover)).replace('{n}', String(n));
   };
   // Start from what the controls say: on a reload, or on the way back, browsers keep earlier choices.
@@ -61,12 +69,13 @@ export async function startCovers(section: HTMLElement, stage: Stage) {
     if (i < 0 || !act.toggle(i)) return;
     section.classList.add('has-touched');
     // The dome no longer matches any of the presets.
-    section.querySelectorAll<HTMLInputElement>('input[name="windows"]').forEach((el) => (el.checked = false));
+    mark();
     tell();
   });
 
   // Hand the choice over to the quote form.
-  section.querySelector('[data-use]')!.addEventListener('click', () =>
-    document.dispatchEvent(new CustomEvent('dome:choice', { detail: { cover: act.windowCount > 0 && act.cover !== 'glass' ? 'mixed' : act.cover, text: summary.textContent } })),
-  );
+  section.querySelector('[data-use]')!.addEventListener('click', () => {
+    const windows = act.cover === 'glass' ? [] : act.windowList;
+    document.dispatchEvent(new CustomEvent('dome:choice', { detail: { cover: windows.length ? 'mixed' : act.cover, skin: act.cover, windows, text: summary.textContent } }));
+  });
 }

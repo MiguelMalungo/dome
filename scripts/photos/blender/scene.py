@@ -569,8 +569,9 @@ def point(loc, watts, color=(1.0, 0.62, 0.30), r=0.12):
     return o
 
 
-def living(night=False):
-    """What you glimpse through the windows: a partition with shelves, a pendant, a plant."""
+def living(night=False, alone=True):
+    """What you glimpse through the windows: a partition with shelves, a pendant, a plant.
+    Not alone: the lamps and the rest of the room come from interior.py."""
     pine = mat_timber('Furniture', '#e3c08f', '#d2a873', '#b0834f')
     linen = mat_simple('Linen', '#d9d2c2', 0.9)
     green = mat_simple('Plant', '#3f5a34', 0.6)
@@ -587,18 +588,20 @@ def living(night=False):
                 col = rnd.choice(('#8c3f2a', '#1e3d34', '#d49a2a', '#e6dfd0', '#54636b', '#6d4a31', '#c9b48a'))
                 box('Book', (x, x + w), (0.72, 0.9), (z + 0.03, z + 0.03 + hh), mat_simple('Book ' + col, col, 0.8), bevel=0.001)
             x += w + (0.004 if rnd.random() < 0.8 else 0.12)
-    ball('Pendant', (0.05, -0.35, 2.02), 0.19, glow, scale=(1, 1, 0.86))
-    ball('Pendant 2', (-1.15, -0.2, 1.62), 0.11, glow)
-    for i in range(46):
-        a, b = rnd.random() * math.tau, rnd.uniform(0.2, 1.1)
-        o = ball('Leaf', (0.95 + math.cos(a) * 0.26 * b, 0.35 + math.sin(a) * 0.26 * b, 1.25 + rnd.uniform(-.25, .55)), 0.10, green, scale=(1, 0.36, 0.1))
-        o.rotation_euler = (rnd.uniform(-.7, .7), rnd.uniform(-.7, .7), a)
+    if alone:
+        ball('Pendant', (0.05, -0.35, 2.02), 0.19, glow, scale=(1, 1, 0.86))
+        ball('Pendant 2', (-1.15, -0.2, 1.62), 0.11, glow)
+        for i in range(46):
+            a, b = rnd.random() * math.tau, rnd.uniform(0.2, 1.1)
+            o = ball('Leaf', (0.95 + math.cos(a) * 0.26 * b, 0.35 + math.sin(a) * 0.26 * b, 1.25 + rnd.uniform(-.25, .55)), 0.10, green, scale=(1, 0.36, 0.1))
+            o.rotation_euler = (rnd.uniform(-.7, .7), rnd.uniform(-.7, .7), a)
     box('Bed', (-1.9, -0.4), (1.2, 2.3), (0.0, 0.45), linen, bevel=0.05)
     if night:
-        point((0.05, -0.35, 1.75), 58)
-        point((-1.15, -0.2, 1.42), 22)
-        point((0.3, 1.7, 1.5), 36)
-        point((0.1, -0.2, 2.35), 16)
+        if alone:
+            point((0.05, -0.35, 1.75), 58)
+            point((-1.15, -0.2, 1.42), 22)
+            point((0.3, 1.7, 1.5), 36)
+            point((0.1, -0.2, 2.35), 16)
         a = DOOR_AZIMUTH
         point((math.sin(a) * 3.22 + 0.2, -math.cos(a) * 3.22, 1.98), 5, r=0.04)
 
@@ -781,7 +784,8 @@ def path_distance(x, y):
     return best
 
 
-def meadow(cam_y):
+def meadow(cam_y, turn=0.0):
+    """Grass as far as the camera at (0, cam_y) sees. `turn`: how far the caller will turn it all round afterwards."""
     rnd = random.Random(11)
     mat = mat_grass()
     near = [grass_patch(i, 1.1, 620, 0.46, mat, seeds=True) for i in range(4)]
@@ -794,13 +798,14 @@ def meadow(cam_y):
         while x < half - 3:
             px, py = x + rnd.uniform(-.4, .4), y + rnd.uniform(-.4, .4)
             d = math.hypot(px, py)
-            sx = px * math.cos(DOOR_AZIMUTH) + py * math.sin(DOOR_AZIMUTH)
-            sy = -px * math.sin(DOOR_AZIMUTH) + py * math.cos(DOOR_AZIMUTH)
+            wx, wy = px * math.cos(turn) - py * math.sin(turn), px * math.sin(turn) + py * math.cos(turn)
+            sx = wx * math.cos(DOOR_AZIMUTH) + wy * math.sin(DOOR_AZIMUTH)
+            sy = -wx * math.sin(DOOR_AZIMUTH) + wy * math.cos(DOOR_AZIMUTH)
             on_steps = abs(sx) < 1.15 and -DECK - 1.25 < sy < 0
             if d > DECK - 0.75 and not on_steps:
                 low = 0.42 if d < DECK + 0.2 else (0.62 + 0.38 * min(1, (d - DECK - 0.2) / 2.2))
                 if y < 0:
-                    trod = path_distance(px, py)
+                    trod = path_distance(wx, wy)
                     if trod < 0.42:
                         if rnd.random() < 0.45:
                             x += 0.62

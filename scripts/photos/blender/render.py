@@ -1,7 +1,7 @@
 """Renders one photo:
 
     python render.py <shot> --pieces pieces.json --out file.png [--light day|night] [--res 1024] [--samples 64] [--ghost]
-    python render.py inside|joint --pieces pieces.json --out file.png [--res 1024] [--samples 256] [--aspect 2]
+    python render.py inside|joint|evening --pieces pieces.json --out file.png [--res 1024] [--samples 256] [--aspect 2]
 
 Shots: plate, frame, osb, cork, fabric, glass, panes, porch. --solid leaves the windows out. --ghost keeps the dome's shadow and
 light on the meadow but leaves the dome itself out, so the live 3D pieces can take its place. "porch" is the entrance by itself, cut out.
@@ -21,14 +21,14 @@ ap.add_argument('--light', default='day')
 ap.add_argument('--ghost', action='store_true')
 ap.add_argument('--solid', action='store_true', help='no windows')
 ap.add_argument('--no-porch', action='store_true', help='all 105 panels closed, before the door goes on')
-ap.add_argument('--aspect', type=float, default=1.0, help='width / height (inside and joint; the others are square)')
+ap.add_argument('--aspect', type=float, default=1.0, help='width / height (inside, joint and evening; the others are square)')
 ap.add_argument('--crop', help='x0,y0,x1,y1 in fractions of the frame, y down')
 # Run by the Blender app, our own arguments come after "--".
 a = ap.parse_args(sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else sys.argv[1:])
 
 t0 = time.time()
 s = S.reset()
-if a.shot in ('inside', 'joint'):
+if a.shot in ('inside', 'joint', 'evening'):
     import interior
     getattr(interior, a.shot)(a.pieces)
 else:

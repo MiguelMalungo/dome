@@ -1,11 +1,13 @@
 // Line drawings of the dome made at build time from the same geometry as the 3D (no three.js).
-import { domeFaces, type FaceType, type Vec3 } from './dome/geometry';
+import { domeFaces, inPentagon, type FaceType, type Vec3 } from './dome/geometry';
 import { GAP, MEMBER } from './dome/pieces';
 
 export interface Facet {
   index: number;
   type: FaceType;
   ring: number;
+  /** Part of a pentagon window, where a dome has those. */
+  pentagon: boolean;
   /** Corners, in sphere radii: x to the right, y down the page, the ground at y = 0. */
   points: [number, number][];
   /** The middle of its inscribed circle, and that circle's true radius: a frame of even width is measured from here. */
@@ -23,11 +25,13 @@ const LIGHT: Vec3 = (() => {
   return [v[0] / l, v[1] / l, v[2] / l];
 })();
 
+const DOOR = 0.239; // where the door is, in radians from the middle of the photos
 /**
- * `turn` rotates the dome about its axis (radians). 0.239 brings a mirror plane, and the door, to the front.
+ * `turn` rotates the dome about its axis (radians). As a rule a mirror plane, and the door, come to the front; at 0 the
+ * dome stands as in the photos.
  * `back` is the far side, seen from the front through an open structure.
  */
-export function facets(view: 'front' | 'back' | 'top', turn = 0.239): Facet[] {
+export function facets(view: 'front' | 'back' | 'top', turn = DOOR): Facet[] {
   const [c, s] = [Math.cos(-turn), Math.sin(-turn)];
   return domeFaces()
     .map((f, index) => {
@@ -49,6 +53,7 @@ export function facets(view: 'front' | 'back' | 'top', turn = 0.239): Facet[] {
         index,
         type: f.type,
         ring: f.ring,
+        pentagon: inPentagon(f.v),
         points: v.map(flat),
         centre: flat([0, 1, 2].map((i) => (a[i] * side[0] + b[i] * side[1] + d[i] * side[2]) / around) as Vec3),
         inradius: area / around,
@@ -67,8 +72,8 @@ const inner = (f: Facet, inset: number) =>
   f.points.map(([x, y]) => [f.centre[0] + (x - f.centre[0]) * (1 - inset / f.inradius), f.centre[1] + (y - f.centre[1]) * (1 - inset / f.inradius)] as [number, number]);
 
 /** The outside line of the dome seen from the front, open at the ground. */
-export function outline(scale: number) {
-  const pts = facets('front').flatMap((f) => f.points).sort((a, b) => a[0] - b[0] || b[1] - a[1]);
+export function outline(scale: number, turn = DOOR) {
+  const pts = facets('front', turn).flatMap((f) => f.points).sort((a, b) => a[0] - b[0] || b[1] - a[1]);
   const top: [number, number][] = [];
   for (const p of pts) {
     const turnsIn = () => {
