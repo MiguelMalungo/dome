@@ -1,27 +1,26 @@
-// Smooth wheel scrolling (Lenis) kept in step with GSAP ScrollTrigger, plus smooth in-page links.
+// Smooth wheel scrolling (Lenis) on the shared clock, plus smooth in-page links.
 import Lenis from 'lenis';
-import type { gsap as Gsap } from 'gsap';
-import type { ScrollTrigger as ST } from 'gsap/ScrollTrigger';
+import { onFrame } from '../lib/clock';
 
-let lenis: Lenis | null = null;
-
-export function startSmoothScroll(gsap: typeof Gsap, ScrollTrigger: typeof ST) {
-  if (lenis || matchMedia('(prefers-reduced-motion: reduce)').matches) return lenis;
-  lenis = new Lenis({ lerp: 0.11 });
-  lenis.on('scroll', ScrollTrigger.update);
-  gsap.ticker.add((time) => lenis?.raf(time * 1000));
-  gsap.ticker.lagSmoothing(0);
+export function startSmoothScroll() {
+  const lenis = new Lenis({ lerp: 0.12 });
+  onFrame((time) => lenis.raf(time * 1000));
 
   document.addEventListener('click', (e) => {
     const a = (e.target as Element | null)?.closest<HTMLAnchorElement>('a[href*="#"]');
-    if (!a || !lenis) return;
+    if (!a || e.defaultPrevented || e.metaKey || e.ctrlKey) return;
     const url = new URL(a.href);
     if (url.pathname !== location.pathname || !url.hash) return;
     const el = document.getElementById(decodeURIComponent(url.hash.slice(1)));
     if (!el) return;
     e.preventDefault();
-    lenis.scrollTo(el, { offset: -80, duration: 1.3 });
+    // Long jumps skip across the scenes in between instead of dragging the visitor through them.
+    const far = Math.abs(el.getBoundingClientRect().top) > innerHeight * 3;
+    lenis.scrollTo(el, far ? { immediate: true, force: true } : { duration: 1.2, force: true });
     history.pushState(null, '', url.hash);
+    // Keyboard and screen-reader users continue from the section, not from the link.
+    if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1');
+    el.focus({ preventScroll: true });
   });
   return lenis;
 }

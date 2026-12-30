@@ -17,3 +17,7 @@ __pycache__/
 
 # local Claude Code preview config (machine-specific paths)
 .claude/launch.json
+
+# photo renders and the Blender environment (scripts/photos/blender/render-all.sh)
+renders/
+.venv-blender/

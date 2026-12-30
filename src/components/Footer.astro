@@ -1,102 +1,142 @@
 ---
 import Logo from './Logo.astro';
 import { business } from '../config';
-import { t, paths, type Lang } from '../i18n/ui';
+import { t, paths, pathOf, type Lang, type Page } from '../i18n/ui';
+import { FORMATS, plate, srcset } from '../lib/plates';
 
 interface Props {
   lang: Lang;
+  page?: Page;
 }
-const { lang } = Astro.props;
+const { lang, page = 'home' } = Astro.props;
 const c = t(lang);
 const home = paths[lang].home;
+const other: Lang = lang === 'pt' ? 'en' : 'pt';
 const year = new Date().getFullYear();
+const href = (id: string) => (page === 'home' ? `#${id}` : `${home}#${id}`);
 ---
 
 <footer class="site-footer">
+  <picture class="dusk">
+    {FORMATS.map((f) => <source type={`image/${f}`} srcset={srcset('hero-osb-night-wide', [1600, 2400], f)} sizes="100vw" />)}
+    <img src={plate('hero-osb-night-wide-1600', 'webp')} alt="" width="1600" height="1104" loading="lazy" decoding="async" />
+  </picture>
   <div class="wrap grid">
-    <div class="id">
-      <Logo class="footer-logo" />
-      <p>{c.footer.tagline}</p>
-    </div>
-    <ul class="links">
-      <li><a href={`${home}#como-funciona`}>{c.nav.how}</a></li>
-      <li><a href={`${home}#modelos`}>{c.nav.models}</a></li>
-      <li><a href={`${home}#revestimentos`}>{c.nav.covers}</a></li>
-      <li><a href={`${home}#sustentabilidade`}>{c.nav.sustainability}</a></li>
-      <li><a href={`${home}#construimos`}>{c.nav.services}</a></li>
-      <li><a href={`${home}#orcamento`}>{c.nav.quote}</a></li>
+    <Logo class="footer-logo" variant="lattice" />
+    <ul>
+      <li><a href={href('como-funciona')}>{c.nav.how}</a></li>
+      <li><a href={href('modelos')}>{c.nav.models}</a></li>
+      <li><a href={href('revestimentos')}>{c.nav.covers}</a></li>
+      <li><a href={href('sustentabilidade')}>{c.nav.sustainability}</a></li>
     </ul>
-    <ul class="contact">
+    <ul>
+      <li><a href={href('construimos')}>{c.nav.services}</a></li>
+      <li><a href={href('perguntas')}>{c.nav.faq}</a></li>
+      <li><a href={href('orcamento')}>{c.nav.quote}</a></li>
+    </ul>
+    <ul>
       {business.email && <li><a href={`mailto:${business.email}`}>{business.email}</a></li>}
       {business.phone && <li><a href={`tel:${business.phone.replace(/\s/g, '')}`}>{business.phone}</a></li>}
       {business.instagram && <li><a href={business.instagram} rel="noopener">Instagram</a></li>}
-      <li><a href={paths[lang === 'pt' ? 'en' : 'pt'].home}>{c.nav.switchLabel}</a></li>
+      <li><a href={pathOf(other, page)} hreflang={other} lang={other}>{c.nav.switchLabel}</a></li>
+      <li><a href={paths[lang].privacy}>{c.footer.privacy}</a></li>
     </ul>
-  </div>
-  <div class="wrap legal">
-    <p>© {year} D’OME. {c.footer.rights}</p>
+    <p class="legal">© {year} D’OME. {c.footer.rights}<br />{c.footer.images}</p>
   </div>
 </footer>
 
 <style>
   .site-footer {
-    background: var(--ink-deep);
-    color: #cfd8d2;
-    padding-block: 64px 32px;
-    --logo-cut: var(--ink-deep);
+    position: relative;
+    overflow: hidden;
+    background: var(--deep);
+    color: var(--paper);
+    --focus: var(--ochre);
+  }
+  .dusk {
+    display: block;
+    aspect-ratio: 2 / 1;
+    max-height: 100svh;
+    width: 100%;
+    /* The meadow fades into the footer's own ground. */
+    mask-image: linear-gradient(#000 62%, transparent 98%);
+  }
+  .dusk img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 60% 72%;
   }
   .grid {
+    position: relative;
     display: grid;
-    grid-template-columns: 1.4fr 1fr 1fr;
-    gap: 40px;
-    align-items: start;
+    grid-template-columns: minmax(0, 6fr) repeat(3, minmax(0, auto));
+    gap: 32px clamp(28px, 4vw, 88px);
+    align-items: end;
+    margin-top: clamp(-90px, -5vw, -20px);
+    padding-bottom: 28px;
   }
-  .id {
-    display: grid;
-    gap: 14px;
-    color: var(--paper);
-  }
-  .id :global(.footer-logo) {
-    display: block;
-    width: 180px;
+  .grid :global(.footer-logo) {
+    width: 100%;
+    max-width: 760px;
     height: auto;
   }
-  .id p {
-    font-size: 0.8rem;
-    letter-spacing: 0.24em;
-    text-transform: uppercase;
-    color: #cfd8d2;
-  }
   ul {
+    align-self: end;
     list-style: none;
     margin: 0;
     padding: 0;
-    display: grid;
-    gap: 6px;
   }
   a {
-    color: #e8ede9;
-    text-decoration: none;
     display: inline-block;
-    padding-block: 6px;
+    padding-block: 0.32rem;
+    font-size: 1.0625rem;
+    font-stretch: 88%;
+    font-weight: 560;
+    text-decoration: none;
+    background: linear-gradient(currentColor, currentColor) 0 calc(100% - 0.28rem) / 0 2px no-repeat;
+    transition: background-size 0.4s var(--glide);
   }
-  a:hover {
-    color: #ffffff;
-    text-decoration: underline;
+  a:hover,
+  a:focus-visible {
+    background-size: 100% 2px;
   }
   .legal {
-    margin-top: 48px;
-    padding-top: 24px;
-    border-top: 1px solid rgba(255, 255, 255, 0.12);
-    font-size: 0.85rem;
-    color: #a9b6af;
+    grid-column: 1 / -1;
+    padding-top: 18px;
+    border-top: 1px solid rgba(242, 243, 239, 0.24);
+    font-size: 0.9375rem;
+    line-height: 1.45;
+    color: #c0cbc5;
   }
-  @media (max-width: 760px) {
+  @media (max-width: 1100px) {
     .grid {
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: repeat(3, minmax(0, auto));
+      justify-content: space-between;
     }
-    .id {
+    .grid :global(.footer-logo) {
       grid-column: 1 / -1;
+      max-width: 560px;
+    }
+    ul {
+      align-self: start;
+    }
+  }
+  @media (max-width: 640px) {
+    .dusk {
+      aspect-ratio: 1 / 1;
+    }
+    .dusk img {
+      object-position: 74% 60%;
+    }
+    .grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    ul:nth-of-type(3) {
+      grid-column: 1 / -1;
+    }
+    a {
+      padding-block: 0.5rem;
     }
   }
 </style>

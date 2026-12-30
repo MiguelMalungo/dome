@@ -29,7 +29,7 @@ export function jsonLd(lang: Lang, site: URL) {
       { '@type': 'PropertyValue', name: c.models.floor, value: m.floor, unitCode: 'MTK' },
       { '@type': 'PropertyValue', name: c.models.height, value: m.height, unitCode: 'MTR' },
       { '@type': 'PropertyValue', name: lang === 'pt' ? 'Geometria' : 'Geometry', value: '3V 5/8' },
-      { '@type': 'PropertyValue', name: lang === 'pt' ? 'Painéis triangulares' : 'Triangular panels', value: 105 },
+      { '@type': 'PropertyValue', name: lang === 'pt' ? 'Triângulos de estrutura' : 'Structure triangles', value: 105 },
     ],
   }));
   const faq = {

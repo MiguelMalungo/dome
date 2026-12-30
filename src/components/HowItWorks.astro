@@ -1,235 +1,580 @@
 ---
-import Visual from './Visual.astro';
+// The assembly manual. With the stage on it is one pinned spread: scrolling turns the pages, and the words and the
+// live drawing change together (src/scripts/home.ts, manual.ts). Without it, every step has its own still.
+import { models } from '../config';
 import { t, type Lang } from '../i18n/ui';
-import buildSvg from '../illustrations/dome-build.svg?raw';
-import panelA from '../illustrations/panel-a.svg?raw';
-import panelB from '../illustrations/panel-b.svg?raw';
-import frameA from '../illustrations/frame-a.svg?raw';
-import frameB from '../illustrations/frame-b.svg?raw';
+import { buildPieces } from '../lib/dome/pieces';
+import { sphereRadius } from '../lib/dome/geometry';
+import { FORMATS, plate } from '../lib/plates';
 
 interface Props {
   lang: Lang;
 }
 const { lang } = Astro.props;
 const c = t(lang).how;
-const dec = (n: number) => (lang === 'pt' ? n.toFixed(2).replace('.', ',') : n.toFixed(2));
-// Side lengths for the D'OME 6 (sphere radius 3.05 m): chord factors 0.4124, 0.4035, 0.3486.
-const panels = [
-  { label: c.panelA, svg: panelA, count: 75, sides: [1.26, 1.26, 1.23] },
-  { label: c.panelB, svg: panelB, count: 30, sides: [1.06, 1.06, 1.23] },
-];
-// The structure: one timber triangle per face, same two shapes as the panels that cover them.
-const frames = [
-  { label: c.frameA, svg: frameA, count: 75 },
-  { label: c.frameB, svg: frameB, count: 30 },
-];
-const rows = [
-  { label: c.framesLabel, items: frames },
-  { label: c.panelsLabel, items: panels },
-];
+const EXAMPLE = models.find((m) => m.id === '6')!; // the dome in the stills
+const names = t(lang).models.items;
+const num = (n: number) => n.toLocaleString(lang === 'pt' ? 'pt-PT' : 'en-GB', { minimumFractionDigits: 2 });
+
+// The two structure triangles, drawn to the same scale from the real pieces (centimetres on the D’OME 6).
+const pieces = buildPieces();
+const CM = sphereRadius(6) * 100;
+const parts = (['A', 'B'] as const).map((type) => {
+  const p = pieces.find((x) => x.type === type)!;
+  const outer = p.outline.map(([x, y]) => [x * CM, -y * CM]);
+  const k = 1 - (0.0234 / p.inradius); // inner edge of the beams
+  const inner = outer.map(([x, y]) => [x * k, y * k]);
+  return { type, outer, inner, count: pieces.filter((x) => x.type === type).length };
+});
+const poly = (pts: number[][]) => pts.map((p) => p.map((v) => v.toFixed(1)).join(',')).join(' ');
+const beams = (o: number[][], i: number[][]) => [0, 1, 2].map((e) => poly([o[e], o[(e + 1) % 3], i[(e + 1) % 3], i[e]]));
 ---
 
-<section class="section how" id="como-funciona">
-  <div class="wrap">
-    <div class="section-head">
-      <p class="eyebrow">{c.eyebrow}</p>
-      <h2>{c.title}</h2>
-    </div>
+<section class="how" data-ground="white" id="como-funciona">
+  <div class="wrap top">
+    <h2>{c.title}</h2>
+  </div>
 
-    <div class="how-grid">
+  <div class="walk" data-manual>
+    {c.steps.map((_, i) => <span class="mark" id={`passo-${i + 1}`} style={`--i:${i}`} />)}
+    <div class="spread">
+      <div class="table" aria-hidden="true">
+        <div class="sheet" data-manual-stage>
+          <span class="size note" data-size></span>
+          <span class="drag note">{c.drag}</span>
+        </div>
+      </div>
+      <p class="tally" data-tally aria-hidden="true">
+        <span class="note">{c.ring} <span data-ring>1</span> {c.of} 5</span>
+        <b data-placed>0</b>
+        <span class="note">{c.placed}</span>
+      </p>
+      <nav class="pages" aria-label={c.eyebrow}>
+        {
+          c.steps.map((s, i) => (
+            <a href={`#passo-${i + 1}`} data-page>
+              <span class="tri">{i + 1}</span>
+              <span class="visually-hidden">{s.title}</span>
+            </a>
+          ))
+        }
+      </nav>
       <ol class="steps">
         {
           c.steps.map((s, i) => (
-            <li>
-              <span class="num" aria-hidden="true">
-                {i + 1}
-              </span>
-              <div>
+            <li class:list={{ 'is-now': i === 0 }} data-step>
+              <div class="text">
+                <span class="n" aria-hidden="true">
+                  {i + 1}
+                </span>
                 <h3>{s.title}</h3>
                 <p>{s.text}</p>
+              </div>
+              <div class="still">
+                <picture>
+                  {FORMATS.map((f) => (
+                    <source type={`image/${f}`} srcset={plate(`manual-${i + 1}-1200`, f)} />
+                  ))}
+                  <img src={plate(`manual-${i + 1}-1200`, 'webp')} alt={s.alt} width="1200" height="1000" loading="lazy" decoding="async" />
+                </picture>
+                {i === 0 && <span class="measure note" aria-hidden="true">{EXAMPLE.diameter} m</span>}
               </div>
             </li>
           ))
         }
       </ol>
-
-      <div class="how-side">
-        <div class="how-visual">
-          <Visual name="montagem" alt={c.buildAlt} illustration={buildSvg} />
-        </div>
-        <div class="panels">
-          <div class="panels-copy">
-            <h3>{c.panelsTitle}</h3>
-            <p>{c.panelsText}</p>
-          </div>
-          {
-            rows.map((row) => (
-              <div class="panel-row">
-                <p class="panel-row-label">{row.label}</p>
-                <ul class="panel-list">
-                  {row.items.map((p) => (
-                    <li>
-                      <div class="panel-shape" set:html={p.svg} />
-                      <p class="panel-count">
-                        <strong>{p.count}×</strong> {p.label}
-                      </p>
-                      {'sides' in p && <p class="panel-sides">{p.sides.map(dec).join(' · ')} m</p>}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))
-          }
-          <p class="panels-note">{c.panelsNote}</p>
-        </div>
-        <Visual name="kit" alt={c.kitAlt} class="how-kit" />
-      </div>
     </div>
+  </div>
+
+  <div class="wrap parts">
+    <div class="words">
+      <h3>{c.panelsTitle}</h3>
+      <p>{c.panelsText}</p>
+    </div>
+    {
+      parts.map((p) => (
+        <figure class={`part part--${p.type.toLowerCase()}`}>
+          <svg viewBox="-68 -84 136 128" aria-hidden="true">
+            {beams(p.outer, p.inner).map((b) => (
+              <polygon points={b} />
+            ))}
+          </svg>
+          <figcaption>
+            <strong>
+              {p.count} × {p.type === 'A' ? c.frameA : c.frameB}
+            </strong>
+            <span class="note">{c.perDome}</span>
+          </figcaption>
+        </figure>
+      ))
+    }
+    <table class="sides note">
+      <caption>{c.sidesTitle}</caption>
+      <thead>
+        <tr>
+          <td></td>
+          <th scope="col">A</th>
+          <th scope="col">B</th>
+        </tr>
+      </thead>
+      <tbody>
+        {
+          models.map((m) => (
+            <tr>
+              <th scope="row">{names[m.id].name}</th>
+              {[m.a, m.b].map(([side, base]) => (
+                <td>
+                  {num(side)} · {num(side)} · {num(base)} m
+                </td>
+              ))}
+            </tr>
+          ))
+        }
+      </tbody>
+    </table>
   </div>
 </section>
 
 <style>
   .how {
     background: var(--white);
+    color: var(--ink);
   }
-  .how-grid {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
-    gap: clamp(32px, 6vw, 96px);
-    align-items: start;
+  .top {
+    padding-top: var(--section);
+  }
+  h2 {
+    max-width: 17ch;
+  }
+  .walk {
+    position: relative;
+  }
+  .table,
+  .pages,
+  .tally {
+    display: none;
+  }
+  /* Where “step 3” starts, for links: the drawing has settled there. */
+  .mark {
+    position: absolute;
+    top: calc(var(--i) * 25%);
+  }
+  .mark:focus {
+    outline: 0;
   }
   .steps {
     list-style: none;
-    margin: 0;
-    padding: 0;
+    margin: clamp(40px, 6vw, 88px) 0 0;
+    padding: 0 var(--gutter);
     display: grid;
-    gap: 36px;
-    counter-reset: step;
+    gap: clamp(48px, 7vw, 112px);
   }
   .steps li {
     display: grid;
-    grid-template-columns: 56px minmax(0, 1fr);
-    gap: 20px;
-    align-items: start;
-  }
-  .num {
-    width: 56px;
-    height: 50px;
-    display: grid;
-    place-items: start center;
-    padding-top: 7px;
-    background: var(--ink);
-    color: var(--paper);
-    clip-path: polygon(0 0, 100% 0, 50% 100%);
-    font-weight: 800;
-    font-stretch: 115%;
-    font-size: 1.15rem;
-    line-height: 1;
-  }
-  .steps h3 {
-    margin-bottom: 6px;
-  }
-  .steps p {
-    color: var(--muted);
-  }
-  .how-side {
-    display: grid;
-    gap: 20px;
-  }
-  .how-visual {
-    background: var(--paper);
-    border-radius: var(--radius);
-    overflow: hidden;
-  }
-  .how-visual :global(.visual--illustration) {
-    width: 86%;
-    margin: 4% auto 0;
-  }
-  .how-visual :global(.visual--photo) {
-    aspect-ratio: 4 / 3;
-  }
-  .panels {
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    padding: 24px;
-    display: grid;
-    gap: 18px;
-  }
-  .panel-row {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 12px 28px;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    gap: clamp(20px, 4vw, 72px);
     align-items: center;
-    padding-top: 16px;
-    border-top: 1px dashed var(--line);
   }
-  .panel-row-label {
-    font-size: 0.78rem;
-    font-weight: 650;
-    letter-spacing: 0.16em;
-    text-transform: uppercase;
-    color: var(--accent-text);
-  }
-  .panels-copy {
+  .text {
     display: grid;
-    gap: 6px;
+    justify-items: start;
+    gap: 0.9rem;
+    color: var(--text);
   }
-  .panels-copy p {
-    color: var(--muted);
-    font-size: 0.97rem;
+  .text h3 {
+    font-size: clamp(2rem, 1.2rem + 2.6vw, 3.75rem);
+    font-stretch: 115%;
+    letter-spacing: -0.03em;
+    color: var(--ink);
   }
-  .panel-list {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: flex;
-    gap: 22px;
+  .text p {
+    max-width: 34ch;
+    font-size: var(--step-1);
+    line-height: 1.42;
   }
-  .panel-list li {
+  /* The step number sits in one of the kit's triangles. */
+  .n {
     display: grid;
-    justify-items: center;
-    gap: 4px;
-    text-align: center;
+    place-items: end center;
+    width: 3.4rem;
+    height: 3rem;
+    padding-bottom: 0.18rem;
+    background: var(--ochre);
+    clip-path: var(--tri-up);
+    color: var(--deep);
+    font-weight: 800;
+    font-size: 1.25rem;
+    line-height: 1.2;
   }
-  .panel-shape {
-    width: 92px;
+  .still {
+    position: relative;
   }
-  .panel-shape :global(svg) {
-    display: block;
+  .still img {
     width: 100%;
     height: auto;
   }
-  .panel-count {
-    font-size: 0.95rem;
+  /* Under the dimension line in the first drawing (scripts/photos/stills.mjs prints where). */
+  .measure {
+    position: absolute;
+    left: 50%;
+    top: 87.3%;
+    translate: -50% 0;
+    font-size: 1.25rem;
+    font-weight: 700;
+  }
+
+  .parts {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 3.5fr) minmax(0, 3.5fr);
+    gap: clamp(28px, 4vw, 72px);
+    align-items: end;
+    padding-block: var(--section);
+  }
+  .words {
+    grid-row: span 2;
+    align-self: start;
+    display: grid;
+    gap: 1.1rem;
+    color: var(--text);
+  }
+  .words h3 {
+    font-size: clamp(2rem, 1.2rem + 2.6vw, 3.75rem);
+    font-stretch: 115%;
+    letter-spacing: -0.03em;
     color: var(--ink);
   }
-  .panel-count strong {
-    font-stretch: 115%;
+  .words p {
+    max-width: 38ch;
   }
-  .panel-sides {
-    font-size: 0.8rem;
-    color: var(--muted);
+  .part {
+    margin: 0;
+    display: grid;
+    gap: 0.75rem;
+  }
+  .part polygon {
+    stroke: var(--ink);
+    stroke-width: 1.4;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+  }
+  .part--a polygon {
+    fill: #e3bd8c;
+  }
+  .part--a polygon:nth-child(2) {
+    fill: #d5a874;
+  }
+  .part--b polygon {
+    fill: #e6b04a;
+  }
+  .part--b polygon:nth-child(2) {
+    fill: var(--ochre);
+  }
+  figcaption {
+    display: grid;
+    gap: 0.1rem;
+  }
+  figcaption strong {
+    white-space: nowrap;
+    font-size: clamp(1.0625rem, 0.75rem + 1.1vw, 1.625rem);
+    font-weight: 800;
+    font-stretch: 112%;
+    letter-spacing: -0.02em;
+  }
+  .sides {
+    grid-column: 2 / -1;
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+    font-variant-numeric: tabular-nums;
+  }
+  .sides caption {
+    padding-bottom: 0.5rem;
+    text-align: left;
+    font-weight: 700;
+  }
+  .sides th {
+    font-weight: 700;
+  }
+  .sides td,
+  .sides th {
+    padding: 0.55em 1em 0.55em 0;
+    border-top: 1px solid var(--line);
     white-space: nowrap;
   }
-  .panels-note {
-    font-size: 0.8rem;
-    color: var(--muted);
-  }
-  .how-side :global(.how-kit) {
-    border-radius: var(--radius);
-    aspect-ratio: 4 / 3;
-  }
+
   @media (max-width: 900px) {
-    .how-grid {
+    .steps li {
       grid-template-columns: minmax(0, 1fr);
+    }
+    .still {
+      order: -1;
+    }
+    .parts {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .words,
+    .sides {
+      grid-column: 1 / -1;
+      grid-row: auto;
     }
   }
   @media (max-width: 560px) {
-    .panel-row {
-      grid-template-columns: minmax(0, 1fr);
+    .sides {
+      font-size: 0.9375rem;
+      font-stretch: 70%;
     }
-    .panel-list {
-      justify-content: space-around;
+    .sides td,
+    .sides th {
+      padding-right: 0.5em;
+    }
+  }
+
+  /* ---------- With the 3D stage: one pinned spread, `--leg` of scrolling per page ---------- */
+  :global(.stage) .walk {
+    --leg: 85svh;
+    height: calc(4 * var(--leg) + 100svh);
+  }
+  :global(.stage) .mark {
+    top: calc((var(--i) + 0.5) * var(--leg));
+  }
+  :global(.stage) .mark:nth-child(4) {
+    top: calc(3.8 * var(--leg));
+  }
+  /* Stacked: the drawing takes what the words leave free. */
+  :global(.stage) .spread {
+    position: sticky;
+    top: 0;
+    height: 100svh;
+    min-height: 340px;
+    display: grid;
+    grid-template: minmax(0, 1fr) auto auto / minmax(0, 1fr);
+    overflow: hidden;
+  }
+  :global(.stage) .table {
+    display: block;
+    min-height: 0;
+  }
+  :global(.stage) .sheet {
+    position: relative;
+    height: 100%;
+    overflow: hidden;
+    touch-action: pan-y;
+    cursor: grab;
+  }
+  :global(.stage) .sheet:active {
+    cursor: grabbing;
+  }
+  :global(.stage) .steps {
+    grid-area: 3 / 1;
+    margin: 0;
+    padding: 18px var(--gutter) 26px;
+    gap: 0;
+  }
+  :global(.stage) .steps li {
+    grid-area: 1 / 1;
+    display: block;
+  }
+  :global(.stage) .n,
+  :global(.stage) .still {
+    display: none;
+  }
+  /* A page turns along the slope of a triangle’s side: the next words follow the line that takes these away. */
+  :global(.stage) .steps .text {
+    --slope: 9em;
+    --from: calc(100% + var(--slope));
+    --to: calc(100% + var(--slope));
+    clip-path: polygon(var(--from) -1em, var(--to) -1em, calc(var(--to) - var(--slope)) calc(100% + 1em), calc(var(--from) - var(--slope)) calc(100% + 1em));
+    transition: clip-path 0.75s var(--glide);
+    pointer-events: none;
+  }
+  :global(.stage) .steps .is-now .text {
+    --from: 0%;
+    pointer-events: auto;
+  }
+  :global(.stage) .steps .is-now ~ li .text {
+    --from: 0%;
+    --to: 0%;
+  }
+
+  /* The page numbers are a ring of the dome that fills up. */
+  :global(.stage) .pages {
+    grid-area: 2 / 1;
+    display: flex;
+    padding: 0 var(--gutter);
+    pointer-events: none;
+  }
+  .pages a {
+    text-decoration: none;
+  }
+  .pages a + a {
+    margin-left: -1.72rem;
+  }
+  .tri {
+    display: grid;
+    place-items: end center;
+    width: 3.75rem;
+    height: 3.25rem;
+    padding-block: 0.2rem;
+    background: #e4e6dd;
+    clip-path: var(--tri-up);
+    color: var(--muted);
+    font-size: 1.125rem;
+    font-weight: 800;
+    line-height: 1.2;
+    pointer-events: auto;
+    transform-origin: 50% 62%;
+    transition:
+      background-color 0.3s,
+      color 0.3s,
+      transform 0.5s var(--lock);
+  }
+  .pages a:first-child .tri {
+    transform-origin: 0 100%; /* grows away from the left edge that everything hangs on */
+  }
+  .pages a:nth-child(even) .tri {
+    place-items: start center;
+    clip-path: var(--tri);
+    transform-origin: 50% 38%;
+  }
+  .pages a:has(~ [aria-current]) .tri {
+    background: #dcb688;
+    color: var(--ink);
+  }
+  .pages [aria-current] {
+    position: relative;
+    z-index: 1;
+  }
+  .pages [aria-current] .tri {
+    background: var(--ochre);
+    color: var(--deep);
+    transform: scale(1.14);
+  }
+  .pages a:hover .tri {
+    transform: scale(1.14);
+  }
+  .pages [aria-current]:hover .tri {
+    transform: scale(1.26);
+  }
+
+  /* Side by side: the drawing has the whole spread and keeps to its left part. */
+  @media (min-width: 901px), (min-aspect-ratio: 5/4) {
+    :global(.stage) .spread {
+      grid-template: 1fr auto auto 1fr / minmax(0, 7fr) minmax(0, 5fr);
+    }
+    :global(.stage) .table {
+      grid-area: 1 / 1 / -1 / -1;
+    }
+    :global(.stage) .sheet {
+      --room: 0.57;
+    }
+    :global(.stage) .pages,
+    :global(.stage) .steps {
+      z-index: 1;
+      padding: 0 var(--gutter) 0 clamp(12px, 2vw, 40px);
+      pointer-events: none;
+    }
+    :global(.stage) .pages {
+      grid-area: 2 / 2;
+      padding-bottom: clamp(14px, 2.6svh, 28px);
+    }
+    :global(.stage) .steps {
+      grid-area: 3 / 2;
+    }
+  }
+  /* Small phones, and phones on their side. */
+  @media (max-width: 900px) and (max-height: 700px), (max-height: 500px) {
+    :global(.stage) .text h3 {
+      font-size: 1.75rem;
+    }
+    :global(.stage) .text p {
+      font-size: 1.0625rem;
+    }
+    .tri {
+      width: 3.1rem;
+      height: 2.7rem;
+      font-size: 1rem;
+    }
+    .pages a + a {
+      margin-left: -1.42rem;
+    }
+  }
+
+  .size,
+  .drag {
+    position: absolute;
+    z-index: 2;
+    pointer-events: none;
+  }
+  .size {
+    left: 0;
+    top: 0;
+    font-size: 1.25rem;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .drag {
+    right: 45%;
+    bottom: 28px;
+    color: var(--muted);
+  }
+  @media (max-width: 900px), (max-height: 500px) {
+    .drag {
+      display: none;
+    }
+  }
+
+  /* The count while the rings go up: beside the page numbers when stacked, in the corner of the drawing otherwise. */
+  :global(.stage) .tally {
+    grid-area: 2 / 1;
+    align-self: end;
+    justify-self: end;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    column-gap: 0.6rem;
+    align-items: baseline;
+    margin-right: var(--gutter);
+    text-align: right;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.4s;
+  }
+  :global(.stage) .tally.is-on {
+    opacity: 1;
+  }
+  .tally b {
+    font-size: 2.25rem;
+    font-weight: 800;
+    letter-spacing: -0.045em;
+    line-height: 0.9;
+    font-variant-numeric: tabular-nums;
+  }
+  .tally .note:last-child {
+    grid-column: 1 / -1;
+  }
+  @media (max-width: 350px) {
+    .tally .note:first-child {
+      visibility: hidden;
+    }
+  }
+  @media (min-width: 901px), (min-aspect-ratio: 5/4) {
+    :global(.stage) .tally {
+      position: relative;
+      z-index: 1;
+      grid-area: 1 / 1 / -1 / -1;
+      justify-self: start;
+      grid-template-columns: auto;
+      margin: 0 0 24px var(--gutter);
+      text-align: left;
+    }
+    .tally b {
+      margin-left: -0.05em;
+      font-size: clamp(2.75rem, 12svh, 8rem);
+      line-height: 0.95;
+    }
+  }
+  @media (max-height: 500px) {
+    :global(.stage) .tally {
+      margin-bottom: 12px;
     }
   }
 </style>

@@ -4,15 +4,16 @@ import { t, paths, type Lang } from '../i18n/ui';
 
 function section(lang: Lang, site: URL, full: boolean) {
   const c = t(lang);
+  const num = (n: number) => n.toLocaleString(lang === 'pt' ? 'pt-PT' : 'en-GB');
   const L: string[] = [];
   L.push(`## ${lang === 'pt' ? 'Português' : 'English'} — ${new URL(paths[lang].home, site).href}`, '');
   L.push(c.meta.description, '');
   L.push(`### ${c.models.eyebrow}`, c.models.lead);
   for (const m of models) {
     const i = c.models.items[m.id];
-    L.push(`- ${i.name}: ${c.models.diameter} ${m.diameter} m, ${c.models.floor} ${m.floor} m², ${c.models.height} ${m.height} m. ${i.use}`);
+    L.push(`- ${i.name}: ${c.models.diameter} ${num(m.diameter)} m, ${c.models.floor} ${num(m.floor)} m², ${c.models.height} ${num(m.height)} m. ${i.use}`);
   }
-  L.push('', ...c.facts.map((f) => `- ${f.value} ${f.label}`), '');
+  L.push('', ...c.facts.map((f) => `- ${f.pre ? `${f.pre} ` : ''}${f.value} ${f.label}`), '');
   L.push(`### ${c.covers.eyebrow}`, ...c.covers.items.map((i) => `- ${i.name} (${i.sub}): ${i.text}`), '');
   L.push(`### ${c.services.eyebrow}`, ...c.services.items.map((i) => `- ${i.name}: ${i.text}`), c.services.note, '');
   if (full) {

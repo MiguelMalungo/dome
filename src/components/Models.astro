@@ -1,167 +1,332 @@
 ---
-import Visual from './Visual.astro';
+// Three models on one sheet: elevation, data and an example plan, everything to the same scale.
 import { models } from '../config';
 import { t, type Lang } from '../i18n/ui';
+import { facets, path } from '../lib/drawing';
+import { sphereRadius } from '../lib/dome/geometry';
+import { PERSON } from '../lib/dome/person';
+import { plans } from '../lib/plans';
 
 interface Props {
   lang: Lang;
 }
 const { lang } = Astro.props;
 const c = t(lang).models;
-const num = (n: number) => (lang === 'pt' ? String(n).replace('.', ',') : String(n));
+const num = (n: number) => n.toLocaleString(lang === 'pt' ? 'pt-PT' : 'en-GB');
 
-// Side elevation drawn to scale (3V 5/8: base radius 0.985 R, base 0.18 R below the centre).
-const UNIT = 24; // svg units per metre
-const W = 8 * UNIT + 40;
-const H = 5 * UNIT + 16;
-function elevation(d: number) {
-  const R = (d / 2 / 0.985) * UNIT;
-  const half = (d / 2) * UNIT;
-  return `M${-half.toFixed(1)} 0A${R.toFixed(1)} ${R.toFixed(1)} 0 1 1 ${half.toFixed(1)} 0Z`;
-}
-// Horizontal ring lines at the 3V vertex rings (z relative to the sphere centre).
-function rings(d: number) {
-  const R = (d / 2 / 0.985) * UNIT;
-  return [0.18, 0.48, 0.76]
-    .map((z) => {
-      const y = -(z + 0.18) * R;
-      const hw = Math.sqrt(1 - z * z) * R;
-      return `M${(-hw).toFixed(1)} ${y.toFixed(1)}H${hw.toFixed(1)}`;
-    })
-    .join('');
-}
-const P = 1.75 * UNIT; // a 1.75 m person for scale
+const M = 100; // drawing units per metre
+const ROOM = 1.2; // metres to the right of a dome: the person, then air before the next one
+const LAST = 0.6; // only the person: the last model ends where the page does
+const WALL = 18; // drawing units
+const front = facets('front');
+const rim = (() => {
+  const pts = new Map<string, [number, number]>();
+  for (const f of facets('top')) if (f.ring === 1) for (const [x, y] of f.points) if (Math.hypot(x, y) > 0.975 && Math.hypot(x, y) < 0.99) pts.set(`${x.toFixed(3)},${y.toFixed(3)}`, [x, y]);
+  return [...pts.values()].sort((a, b) => Math.atan2(a[1], a[0]) - Math.atan2(b[1], b[0]));
+})();
+const ring = (scale: number) => `M${rim.map((p) => p.map((v) => (v * scale).toFixed(1)).join(' ')).join('L')}Z`;
+const person = PERSON.body.map(([x, y]) => `${(x * M).toFixed(1)},${(-y * M).toFixed(1)}`).join(' ');
+/** Both drawings start exactly at the dome's left edge, so that dome, name, figures and plan share one line. */
+const left = {
+  front: Math.min(...front.flatMap((f) => f.points.map(([x]) => x))),
+  plan: Math.min(...rim.map(([x]) => x)),
+};
+const top = Math.min(...rim.map(([, y]) => y));
+const widths = models.map((m, i) => m.diameter + (i === models.length - 1 ? LAST : ROOM));
 ---
 
 <section class="section models" id="modelos">
-  <div class="wrap">
-    <div class="section-head">
-      <p class="eyebrow">{c.eyebrow}</p>
-      <h2>{c.title}</h2>
-      <p class="lead">{c.lead}</p>
-    </div>
+  <div class="wrap head">
+    <h2>{c.title}</h2>
+    <p class="lead">{c.lead}</p>
+  </div>
 
-    <ul class="model-list">
-      {
-        models.map((m) => {
-          const item = c.items[m.id];
-          return (
-            <li class="model">
-              <svg class="scale" viewBox={`${-W / 2} ${-H} ${W} ${H + 4}`} aria-hidden="true">
-                <line x1={-W / 2} x2={W / 2} y1="0.5" y2="0.5" stroke="currentColor" stroke-opacity="0.25" />
-                <path d={elevation(m.diameter)} fill="var(--wood)" stroke="var(--wood-dark)" stroke-width="1.5" />
-                <path d={rings(m.diameter)} stroke="var(--wood-dark)" stroke-opacity="0.45" stroke-width="1.2" />
-                <g transform={`translate(${(m.diameter / 2) * UNIT + 16} 0)`} fill="var(--ink)">
-                  <circle cx="0" cy={-P + 4.2} r="4.2" />
-                  <rect x="-5" y={-P + 9.6} width="10" height={P * 0.4} rx="3" />
-                  <rect x="-4.6" y={-P * 0.52} width="4" height={P * 0.52} rx="1.5" />
-                  <rect x="0.6" y={-P * 0.52} width="4" height={P * 0.52} rx="1.5" />
-                </g>
-              </svg>
+  <ul class="sheet wrap" style={`--sheet:${widths.map((w) => `${w}fr`).join(' ')};--widest:${Math.max(...widths)}`}>
+    {
+      models.map((m, i) => {
+        const item = c.items[m.id];
+        const R = sphereRadius(m.diameter) * M;
+        const W = widths[i] * M;
+        const H = m.height * M + 16;
+        const plan = plans[m.id];
+        const y0 = top * R - WALL / 2;
+        return (
+          <li class="model" style={`--w:${widths[i]};--d:${m.diameter}`}>
+            <svg class="elevation" viewBox={`${(left.front * R).toFixed(1)} ${-H} ${W} ${H}`} aria-hidden="true">
+              {front.map((f) => (
+                <path class={`${f.type} t${f.tone}`} d={path(f, R)} />
+              ))}
+              <g class="person" transform={`translate(${((m.diameter / 2 + 0.3) * M).toFixed(0)} 0)`}>
+                <circle cy={-PERSON.head.y * M} r={PERSON.head.r * M} />
+                <polygon points={person} />
+              </g>
+            </svg>
+            <div class="data">
               <h3>{item.name}</h3>
-              <p class="use">{item.use}</p>
-              <dl class="specs">
+              <p>{item.use}</p>
+              <dl class="note">
                 <div>
                   <dt>{c.diameter}</dt>
                   <dd>{num(m.diameter)} m</dd>
                 </div>
                 <div>
                   <dt>{c.floor}</dt>
-                  <dd>
-                    {num(m.floor)} m²
-                  </dd>
+                  <dd>{num(m.floor)} m²</dd>
                 </div>
                 <div>
                   <dt>{c.height}</dt>
                   <dd>{num(m.height)} m</dd>
                 </div>
               </dl>
-              <a class="btn btn--ghost" href="#orcamento" data-model={m.id}>
-                {c.cta}
-                <span class="visually-hidden">— {item.name}</span>
+              <a class="btn" href="#orcamento" data-model={m.id}>
+                <span>
+                  {c.cta}
+                  <span class="visually-hidden">{item.name}</span>
+                </span>
               </a>
-            </li>
-          );
-        })
-      }
-    </ul>
-    <p class="other">{c.other}</p>
-
-    <Visual name="interior" alt={c.interiorAlt} class="interior" sizes="(min-width: 1280px) 1200px, 100vw" />
+            </div>
+            <svg class="plan" viewBox={`${(left.plan * R - WALL / 2).toFixed(1)} ${y0.toFixed(1)} ${W} ${(m.diameter / 2 + 0.6) * M - y0}`} role="img" aria-label={item.plan}>
+              <path class="wall" d={ring(R)} />
+              <g transform={`scale(${M})`}>
+                <path class="door" d={`M-0.45 ${m.diameter / 2 - 0.09}H0.45`} />
+                <path class="thin" d={`M-0.45 ${m.diameter / 2}v0.55M-0.45 ${m.diameter / 2 + 0.55}A0.55 0.55 0 0 0 0.1 ${m.diameter / 2}`} />
+                {plan.shapes.map((s) =>
+                  s.k === 'rect' ? (
+                    <rect class="thin" x={s.x} y={s.y} width={s.w} height={s.h} rx={s.r} transform={s.turn ? `rotate(${s.turn} ${s.x + s.w / 2} ${s.y + s.h / 2})` : undefined} />
+                  ) : s.k === 'round' ? (
+                    <circle class="thin" cx={s.x} cy={s.y} r={s.r} />
+                  ) : (
+                    <path class:list={['thin', { dash: s.dash }]} d={s.d} />
+                  ),
+                )}
+                {plan.walls && <path class="inner" d={plan.walls} />}
+              </g>
+            </svg>
+          </li>
+        );
+      })
+    }
+  </ul>
+  <div class="wrap foot note">
+    <p>{c.plans}. {c.scale}</p>
+    <p><a href="#orcamento">{c.other}</a></p>
   </div>
 </section>
 
 <style>
-  .model-list {
-    list-style: none;
-    margin: 0;
-    padding: 0;
+  .models {
+    background: var(--paper);
+    color: var(--ink);
+  }
+  .head {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 20px;
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    gap: clamp(20px, 4vw, 72px);
+    align-items: end;
+    margin-bottom: clamp(48px, 7vw, 120px);
+  }
+  h2 {
+    max-width: 12ch;
+  }
+  @media (min-width: 901px) {
+    h2 {
+      font-size: min(var(--step-4), 5.75vw); /* “Três tamanhos,” on one line */
+    }
+  }
+  .lead {
+    color: var(--text);
+  }
+  .sheet {
+    list-style: none;
+    margin-block: 0;
+    display: grid;
+    /* One scale for the whole sheet: each column is as wide as its dome, plus the person. */
+    grid-template-columns: var(--sheet);
+    grid-template-rows: auto auto auto;
   }
   .model {
     display: grid;
-    grid-template-rows: auto auto 1fr auto auto;
-    gap: 12px;
-    padding: 28px;
-    background: var(--white);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
+    grid-row: 1 / span 3;
+    grid-template-rows: subgrid;
+    align-items: end;
   }
-  .scale {
+  svg {
     width: 100%;
     height: auto;
-    color: var(--ink);
-    margin-bottom: 8px;
+    overflow: visible;
   }
-  .model h3 {
-    font-size: 1.6rem;
-    font-stretch: 115%;
+  .elevation {
+    border-bottom: 2px solid var(--ink);
   }
-  .use {
-    color: var(--muted);
+  .elevation path {
+    stroke: var(--ink);
+    stroke-width: 1.1;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
   }
-  .specs {
+  .A.t0 {
+    fill: #c49a69;
+  }
+  .A.t1 {
+    fill: #dcb688;
+  }
+  .A.t2 {
+    fill: #efd4ab;
+  }
+  .B.t0 {
+    fill: #b87f1b;
+  }
+  .B.t1 {
+    fill: var(--ochre);
+  }
+  .B.t2 {
+    fill: #ebbd5e;
+  }
+  .person {
+    fill: var(--ink);
+  }
+  .data {
+    align-self: start;
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 8px;
-    margin: 8px 0 12px;
-    padding-top: 14px;
-    border-top: 1px solid var(--line);
+    align-content: start;
+    justify-items: start;
+    gap: 0.9rem;
+    padding: clamp(20px, 2vw, 32px) 0 clamp(36px, 4.6vw, 80px);
+    width: calc(var(--d) / var(--w) * 100%); /* as wide as the dome above it */
+    height: 100%;
+    grid-template-rows: auto 1fr auto auto;
   }
-  .specs dt {
-    font-size: 0.72rem;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    color: var(--muted);
+  .data p {
+    color: var(--text);
+    max-width: 26ch;
   }
-  .specs dd {
-    margin: 2px 0 0;
-    font-weight: 750;
-    font-stretch: 110%;
-    font-size: 1.1rem;
-    color: var(--ink);
+  h3 {
+    font-size: var(--step-2);
+    font-stretch: 115%;
     white-space: nowrap;
   }
-  .model .btn {
-    justify-self: start;
+  dl {
+    width: 100%;
+    margin: 0;
   }
-  .other {
-    margin-top: 24px;
+  dl div {
+    display: flex;
+    justify-content: space-between;
+    padding-block: 0.5em;
+    border-top: 1px solid var(--line);
+  }
+  dt {
     color: var(--muted);
   }
-  .models :global(.interior) {
-    margin-top: clamp(40px, 6vw, 72px);
-    border-radius: var(--radius);
-    aspect-ratio: 21 / 9;
+  dd {
+    margin: 0;
+    font-weight: 750;
+    font-variant-numeric: tabular-nums;
   }
-  @media (max-width: 900px) {
-    .model-list {
+  .plan {
+    align-self: start;
+  }
+  .wall {
+    fill: var(--white);
+    stroke: var(--ink);
+    stroke-width: 18; /* WALL */
+    stroke-linejoin: miter;
+  }
+  .plan .door {
+    stroke: var(--white);
+    stroke-width: 0.24;
+  }
+  .plan .inner {
+    fill: none;
+    stroke: var(--ink);
+    stroke-width: 0.1;
+    stroke-linecap: square;
+  }
+  .thin {
+    fill: none;
+    stroke: var(--ink-2);
+    stroke-width: 1.2;
+    vector-effect: non-scaling-stroke;
+  }
+  rect.thin,
+  circle.thin {
+    fill: var(--white);
+  }
+  .dash {
+    stroke-dasharray: 5 4;
+  }
+  .foot {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.5rem 2rem;
+    margin-top: clamp(36px, 3vw, 48px);
+    color: var(--muted);
+  }
+  .foot a {
+    display: inline-block;
+    padding-block: 0.6rem;
+    margin-block: -0.6rem;
+    color: var(--ink);
+    font-weight: 700;
+  }
+
+  .data .btn {
+    white-space: nowrap;
+  }
+  @media (max-width: 1200px) {
+    .data .btn {
+      padding-inline: 1em;
+      gap: 0.8em;
+    }
+  }
+
+  /* Tablets: a row per model, the plan beside the dome. */
+  @media (max-width: 960px) {
+    .sheet {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: none;
+      gap: 72px;
+    }
+    .model {
+      grid-row: auto;
+      grid-template: auto 1fr / minmax(0, 1fr) minmax(0, 1fr);
+      column-gap: clamp(24px, 5vw, 48px);
+      justify-items: start;
+    }
+    /* Still to scale: the largest dome takes the whole width. */
+    .elevation,
+    .plan {
+      width: calc(var(--w) / var(--widest) * 100%);
+    }
+    .plan {
+      grid-area: 1 / 2 / span 2;
+    }
+    .data {
+      width: 100%;
+      padding-bottom: 0;
+    }
+    .data p {
+      max-width: none;
+    }
+  }
+  @media (max-width: 860px) {
+    .head {
       grid-template-columns: minmax(0, 1fr);
     }
-    .models :global(.interior) {
-      aspect-ratio: 4 / 3;
+  }
+  @media (max-width: 600px) {
+    .sheet {
+      gap: 56px;
+    }
+    .model {
+      grid-template: none / minmax(0, 1fr);
+    }
+    .plan {
+      grid-area: auto;
+    }
+    .data {
+      padding-bottom: 32px;
     }
   }
 </style>

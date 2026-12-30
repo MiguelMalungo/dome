@@ -2,13 +2,21 @@
 // an icosahedron with a vertex pointing up, each face split 3 × 3, projected onto the unit sphere,
 // cut at z = −0.2 (105 faces) with the base ring flattened. Each face is a type A (75) or type B (30)
 // structure triangle, classified by its side lengths on the sphere.
+// No three.js in here: Astro components also use it at build time (drawings, areas, ring counts).
 export type Vec3 = [number, number, number];
 export type FaceType = 'A' | 'B';
 export interface Face {
   /** Corners in three.js space: y up, unit sphere radius, base ring at y = 0. */
   v: [Vec3, Vec3, Vec3];
   type: FaceType;
+  /** Assembly ring, 1 (on the deck) to 5 (the cap). */
+  ring: number;
 }
+
+/** Height of the sphere centre above the deck, in sphere radii. */
+export const CENTRE = 0.18;
+/** Sphere radius in metres for a dome with this floor diameter (base radius = 0.985 R). */
+export const sphereRadius = (diameter: number) => diameter / 2 / 0.985;
 
 const norm = (p: Vec3): Vec3 => {
   const l = Math.hypot(p[0], p[1], p[2]);
@@ -85,13 +93,15 @@ function geodesic(freq: number) {
 }
 
 const CUT = -0.2;
-const BASE = -0.18;
+const BASE = -CENTRE;
+// The rings are clearly apart in height, so the centroid tells which one a face belongs to.
+const ringOf = (y: number) => (y < 0.35 ? 1 : y < 0.68 ? 2 : y < 0.93 ? 3 : y < 1.1 ? 4 : 5);
 
 export function domeFaces(): Face[] {
   const { verts, faces } = geodesic(3);
   const kept = faces.filter((f) => f.every((i) => verts[i][2] >= CUT));
   const dist = (p: Vec3, q: Vec3) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
-  return kept.map((f) => {
+  const list = kept.map((f) => {
     const [p, q, r] = f.map((i) => verts[i]);
     const sides = [dist(p, q), dist(q, r), dist(r, p)].sort((x, y) => x - y);
     const type: FaceType = Math.abs(sides[2] - sides[1]) < 1e-3 ? 'A' : 'B';
@@ -101,6 +111,39 @@ export function domeFaces(): Face[] {
       const zz = z < -0.15 ? Math.max(z, BASE) : z;
       return [x, zz - BASE, -y] as Vec3;
     }) as [Vec3, Vec3, Vec3];
-    return { v, type };
+    const c = [0, 1, 2].map((k) => (v[0][k] + v[1][k] + v[2][k]) / 3) as Vec3;
+    return { face: { v, type, ring: ringOf(c[1]) }, around: Math.atan2(c[0], c[2]) };
   });
+  // Numbered the way the kit is packed: ring by ring from the deck up, then around.
+  return list.sort((a, b) => a.face.ring - b.face.ring || a.around - b.around).map((x) => x.face);
+}
+
+const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const cross = (a: Vec3, b: Vec3): Vec3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+
+/**
+ * Outside surface of the dome compared with a square-plan box of the same floor area and the same
+ * inside volume (walls + roof), in m². Everything is measured on the faceted dome, never on the
+ * smooth sphere: mixing the two inflates the saving.
+ */
+export function envelope(diameter: number) {
+  const faces = domeFaces();
+  const R = sphereRadius(diameter);
+  const centre: Vec3 = [0, CENTRE, 0];
+  let area = 0;
+  let volume = 0;
+  const rim = new Map<string, Vec3>();
+  for (const { v } of faces) {
+    area += Math.hypot(...cross(sub(v[1], v[0]), sub(v[2], v[0]))) / 2;
+    volume += Math.abs(dot(sub(v[0], centre), cross(sub(v[1], centre), sub(v[2], centre)))) / 6;
+    for (const p of v) if (p[1] < 0.02) rim.set(p.map((x) => x.toFixed(4)).join(), p);
+  }
+  const base = [...rim.values()].sort((a, b) => Math.atan2(a[2], a[0]) - Math.atan2(b[2], b[0]));
+  const floor = Math.abs(base.reduce((sum, p, i) => sum + p[0] * base[(i + 1) % base.length][2] - base[(i + 1) % base.length][0] * p[2], 0)) / 2;
+  volume += (floor * CENTRE) / 3;
+  const side = Math.sqrt(floor);
+  const wall = volume / floor;
+  const box = 4 * side * wall + floor;
+  return { dome: area * R * R, box: box * R * R, side: side * R, wall: wall * R, saving: 1 - area / box };
 }

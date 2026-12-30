@@ -1,0 +1,116 @@
+---
+// A short message beside the dome: whole when all went well, one triangle short when a page is missing.
+import { facets, path } from '../lib/drawing';
+
+interface Props {
+  title: string;
+  text: string;
+  back: string;
+  href: string;
+  whole?: boolean;
+}
+const { title, text, back, href, whole = false } = Astro.props;
+const dome = facets('front');
+// The gap: a large triangle, facing the reader, a little above the middle.
+const gap = whole ? -1 : dome.reduce((best, f) => {
+  const score = (g: (typeof dome)[number]) => {
+    const [x, y] = [0, 1].map((k) => g.points.reduce((s, p) => s + p[k], 0) / 3);
+    return Math.hypot(x - 0.28, y + 0.62);
+  };
+  return score(f) < score(best) ? f : best;
+}, dome[0]).index;
+// It fell beside the dome: turned so that one side lies flat on the ground.
+const fallen = (() => {
+  const f = dome.find((d) => d.index === gap);
+  if (!f) return '';
+  const [a, b, c] = f.points.map((p) => p.map((v) => v * 100));
+  const [cx, cy] = [0, 1].map((k) => (a[k] + b[k] + c[k]) / 3);
+  const side = Math.atan2(b[1] - a[1], b[0] - a[0]);
+  const height = Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) / Math.hypot(b[0] - a[0], b[1] - a[1]);
+  const above = -Math.sin(side) * (c[0] - a[0]) + Math.cos(side) * (c[1] - a[1]) < 0;
+  const turn = (-side * 180) / Math.PI + (above ? 0 : 180);
+  return `transform-origin:${cx}px ${cy}px;transform:translate(${124 - cx}px,${-height / 3 - cy}px) rotate(${turn > 180 ? turn - 360 : turn}deg)`;
+})();
+---
+
+<section class="wrap piece">
+  <div class="words">
+    <h1>{title}</h1>
+    <p class="lead">{text}</p>
+    <a class="btn" href={href}>{back}</a>
+    <slot />
+  </div>
+  <svg viewBox={whole ? '-112 -134 232 142' : '-108 -134 260 142'} aria-hidden="true">
+    {dome.filter((f) => f.index !== gap).map((f) => <path class={`${f.type} t${f.tone}`} d={path(f, 100)} />)}
+    {dome.filter((f) => f.index === gap).map((f) => <path class="loose" style={fallen} d={path(f, 100)} />)}
+    <path class="ground" d={whole ? 'M-112 0H120' : 'M-108 0H152'}></path>
+  </svg>
+</section>
+
+<style>
+  .piece {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+    gap: clamp(32px, 5vw, 96px);
+    align-items: center;
+    min-height: calc(100svh - var(--header));
+    padding-block: 48px;
+    color: var(--ink);
+  }
+  .words {
+    display: grid;
+    justify-items: start;
+    gap: 1.5rem;
+  }
+  h1 {
+    font-size: var(--step-4);
+  }
+  .lead {
+    color: var(--text);
+  }
+  svg {
+    width: 100%;
+    height: auto;
+    overflow: visible;
+  }
+  svg path {
+    stroke: var(--ink);
+    stroke-width: 1.2;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+  }
+  .A.t0 {
+    fill: #c49a69;
+  }
+  .A.t1 {
+    fill: #dcb688;
+  }
+  .A.t2 {
+    fill: #efd4ab;
+  }
+  .B.t0 {
+    fill: #b87f1b;
+  }
+  .B.t1 {
+    fill: var(--ochre);
+  }
+  .B.t2 {
+    fill: #ebbd5e;
+  }
+  /* The missing one lies on the grass beside the dome. */
+  .loose {
+    fill: var(--ink);
+    animation: fall 1s cubic-bezier(0.5, 0, 0.85, 0.4) 0.6s backwards;
+  }
+  @keyframes fall {
+    from {
+      transform: none;
+    }
+  }
+  @media (max-width: 860px) {
+    .piece {
+      grid-template-columns: minmax(0, 1fr);
+      align-content: center;
+    }
+  }
+</style>

@@ -1,0 +1,14 @@
+---
+import Base from '../layouts/Base.astro';
+import MissingPiece from '../components/MissingPiece.astro';
+import { t, paths } from '../i18n/ui';
+
+const c = t('pt').notFound;
+const en = t('en').notFound;
+---
+
+<Base lang="pt" page="missing" title={`${c.title} | D’OME`} noindex>
+  <MissingPiece title={c.title} text={c.text} back={c.back} href={paths.pt.home}>
+    <p lang="en">{en.title} {en.text} <a href={paths.en.home}>{en.back}</a>.</p>
+  </MissingPiece>
+</Base>

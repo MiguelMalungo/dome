@@ -1,25 +1,52 @@
 @import '@fontsource-variable/archivo/wdth.css';
 
 :root {
+  /* Colour */
   --ink: #1e3d34;
   --ink-2: #2e5446;
-  --ink-deep: #142a22;
+  --deep: #142a22;
   --paper: #f2f3ef;
-  --paper-2: #e7e6dc;
   --white: #fbfbf8;
   --wood: #c99a66;
   --wood-dark: #5e3f25;
-  --accent: #d49a2a;
-  --accent-text: #85570c;
+  --ochre: #d49a2a;
+  --accent: var(--ochre); /* read by Logo.astro */
+  --ochre-text: #85570c;
   --text: #24302a;
   --muted: #52605a;
-  --line: rgba(30, 61, 52, 0.16);
-  --radius: 14px;
+  --line: rgba(30, 61, 52, 0.22);
+  --focus: var(--ink); /* the focus ring; dark grounds set it to ochre */
+
+  /* Type: one family, two widths. Wide and heavy speaks; condensed annotates. */
   --font: 'Archivo Variable', 'Archivo', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --wrap: 1200px;
-  --gutter: clamp(16px, 4vw, 40px);
-  --section: clamp(72px, 10vw, 136px);
-  --header-h: 73px;
+  --step--1: 0.9375rem;
+  --step-0: clamp(1.0625rem, 0.98rem + 0.32vw, 1.25rem);
+  --step-1: clamp(1.25rem, 1.1rem + 0.65vw, 1.625rem);
+  --step-2: clamp(1.5rem, 1.2rem + 1.3vw, 2.375rem);
+  --step-4: clamp(2.375rem, 1.3rem + 4.4vw, 5.5rem);
+
+  /* Space */
+  --gutter: clamp(20px, 3.6vw, 64px);
+  --section: clamp(88px, 11vw, 184px);
+  --header: 72px;
+
+  /* Motion: pieces turn over and lock into place with the smallest overshoot. */
+  --lock: cubic-bezier(0.3, 1.4, 0.5, 1);
+  --glide: cubic-bezier(0.7, 0, 0.2, 1);
+
+  --tri: polygon(0 0, 100% 0, 50% 100%);
+  --tri-up: polygon(50% 0, 100% 100%, 0 100%);
+}
+/* Phones on their side. */
+@media (max-height: 500px) {
+  :root {
+    --header: 56px;
+  }
+}
+@media (max-width: 640px) {
+  :root {
+    --header: 64px;
+  }
 }
 
 *,
@@ -30,15 +57,12 @@
 
 html {
   scroll-behavior: smooth;
-  scroll-padding-top: 88px;
   -webkit-text-size-adjust: 100%;
 }
-@media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
-  }
+/* Stage mode: Lenis does the smooth scrolling, so keyboard focus jumps straight to its target. */
+html.stage {
+  scroll-behavior: auto;
 }
-/* Lenis smooth scrolling (stage mode only). */
 html.lenis,
 html.lenis body {
   height: auto;
@@ -55,151 +79,143 @@ body {
   background: var(--paper);
   color: var(--text);
   font-family: var(--font);
-  font-size: 1.0625rem;
-  line-height: 1.6;
-  font-stretch: 100%;
+  font-size: var(--step-0);
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+}
+::selection {
+  background: var(--ochre);
+  color: var(--deep);
 }
 
 img,
 svg {
+  display: block;
   max-width: 100%;
 }
 
 h1,
 h2,
-h3,
-h4 {
-  color: var(--ink);
-  font-weight: 800;
-  font-stretch: 112%;
-  line-height: 1.04;
-  letter-spacing: -0.012em;
+h3 {
   margin: 0;
+  color: inherit;
+  font-weight: 800;
+  font-stretch: 115%;
+  line-height: 0.98;
+  letter-spacing: -0.03em;
   text-wrap: balance;
 }
-h1 {
-  font-size: clamp(2.6rem, 6.2vw, 5.2rem);
-}
 h2 {
-  font-size: clamp(2rem, 4.2vw, 3.4rem);
+  font-size: var(--step-4);
 }
 h3 {
-  font-size: 1.3rem;
-  font-stretch: 108%;
-  line-height: 1.2;
+  font-size: var(--step-2);
+  font-stretch: 112%;
+  line-height: 1.08;
+  letter-spacing: -0.02em;
 }
 p {
   margin: 0;
   text-wrap: pretty;
 }
+sub,
+sup {
+  line-height: 0;
+  font-size: 0.6em;
+}
 
 a {
-  color: var(--ink);
-  text-underline-offset: 0.18em;
+  color: inherit;
+  text-underline-offset: 0.2em;
+  text-decoration-thickness: 0.07em;
+  transition: text-decoration-thickness 0.2s;
 }
 a:hover {
-  color: var(--ink-2);
+  text-decoration-thickness: 0.16em;
+}
+/* Links inside a sentence: a taller target, the same line height. */
+:where(p, li) > a {
+  padding-block: 0.32em;
 }
 :focus-visible {
-  outline: 3px solid var(--accent);
+  outline: 3px solid var(--focus);
   outline-offset: 3px;
-  border-radius: 4px;
 }
 
 .wrap {
   width: 100%;
-  max-width: calc(var(--wrap) + 2 * var(--gutter));
-  margin: 0 auto;
+  max-width: 1680px;
+  margin-inline: auto;
   padding-inline: var(--gutter);
 }
-
 .section {
   padding-block: var(--section);
 }
-
-.eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.65em;
-  font-size: 0.78rem;
-  font-weight: 650;
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
-  color: var(--accent-text);
-  margin-bottom: 1.1rem;
-}
-.eyebrow::before {
-  content: '';
-  width: 0.8em;
-  height: 0.7em;
-  background: var(--accent);
-  clip-path: polygon(0 0, 100% 0, 50% 100%);
-  flex: none;
-}
-
 .lead {
-  font-size: clamp(1.1rem, 1.6vw, 1.3rem);
-  line-height: 1.55;
-  color: var(--muted);
-  max-width: 40em;
+  font-size: var(--step-1);
+  line-height: 1.4;
+  max-width: 36ch;
+}
+/* Annotations and data: the narrow cut of the same family. */
+.note {
+  font-stretch: 78%;
+  font-weight: 560;
+  font-size: 1.0625rem;
+  line-height: 1.3;
+  letter-spacing: 0.004em;
+  word-spacing: 0.06em;
 }
 
-.section-head {
-  display: grid;
-  gap: 1.2rem;
-  max-width: 54rem;
-  margin-bottom: clamp(40px, 6vw, 72px);
-}
-
+/* Buttons carry a triangle that turns over, like a panel. */
 .btn {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: 0.6em;
-  min-height: 48px;
-  padding: 0.75em 1.4em;
-  border-radius: 999px;
-  border: 2px solid var(--ink);
-  background: var(--ink);
-  color: var(--paper);
+  gap: 1.1em;
+  min-height: 3.5rem;
+  padding: 0.5rem 1.15rem 0.5rem 1.35rem;
+  border: 0;
+  border-radius: 2px;
+  background: var(--btn, var(--ink));
+  color: var(--btn-text, var(--paper));
   font: inherit;
+  font-size: 1.0625rem;
   font-weight: 700;
-  font-stretch: 108%;
-  font-size: 1rem;
+  font-stretch: 104%;
+  line-height: 1.15;
   text-decoration: none;
   cursor: pointer;
-  transition:
-    background 0.2s,
-    color 0.2s,
-    transform 0.2s;
+  transition: background-color 0.25s;
+}
+.btn::after {
+  content: '';
+  flex: none;
+  width: 0.95em;
+  height: 0.82em;
+  background: var(--btn-mark, var(--ochre));
+  clip-path: var(--tri);
+  transition: transform 0.55s var(--lock);
+}
+.btn:hover::after,
+.btn:focus-visible::after {
+  transform: rotateX(180deg) scale(1.18);
+}
+.btn:active::after {
+  transform: rotateX(180deg) scale(0.9);
 }
 .btn:hover {
-  background: var(--ink-2);
-  border-color: var(--ink-2);
-  color: var(--paper);
-}
-.btn:active {
-  transform: translateY(1px);
-}
-.btn--ghost {
-  background: transparent;
-  color: var(--ink);
-}
-.btn--ghost:hover {
-  background: var(--ink);
-  color: var(--paper);
+  background: var(--btn-hover, var(--ink-2));
 }
 .btn--light {
-  background: var(--paper);
-  border-color: var(--paper);
-  color: var(--ink);
+  --btn: var(--white);
+  --btn-hover: #ffffff;
+  --btn-text: var(--ink);
 }
-.btn--light:hover {
-  background: var(--white);
-  border-color: var(--white);
-  color: var(--ink);
+.btn--ochre {
+  --btn: var(--ochre);
+  --btn-hover: #e0a93c;
+  --btn-text: var(--deep);
+  --btn-mark: var(--deep);
 }
 
 .visually-hidden {
@@ -207,33 +223,77 @@ a:hover {
   width: 1px;
   height: 1px;
   overflow: hidden;
-  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
   white-space: nowrap;
 }
-
 .skip-link {
-  position: absolute;
+  position: fixed;
   left: 16px;
-  top: -60px;
+  top: -80px;
   z-index: 100;
   background: var(--ink);
   color: var(--paper);
-  padding: 10px 16px;
-  border-radius: 8px;
+  padding: 12px 18px;
+  border-radius: 2px;
 }
 .skip-link:focus {
   top: 12px;
-  color: var(--paper);
 }
 
-sup.note {
-  font-size: 0.62em;
-  font-weight: 700;
-  margin-left: 0.15em;
-  vertical-align: super;
-  line-height: 0;
+sup.src {
+  margin-left: 0.12em;
+  font-weight: 600;
 }
-sup.note a {
+sup.src a {
+  display: inline-block;
+  min-width: 24px; /* a target wide enough for a thumb, set as tight as a plain footnote */
+  margin: -12px -6px;
+  padding: 12px 6px;
+  text-align: center;
   text-decoration: none;
-  color: inherit;
+}
+sup.src a:hover {
+  text-decoration: underline;
+}
+
+/* From page to page: the new one is uncovered along the slope of a triangle's side (switched on in Base.astro). */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+::view-transition-new(root) {
+  animation: page-in 0.75s var(--glide);
+}
+@keyframes page-in {
+  from {
+    clip-path: polygon(0 0, 0 0, -58vh 100%, -58vh 100%);
+  }
+  to {
+    clip-path: polygon(0 0, calc(100% + 58vh) 0, 100% 100%, -58vh 100%);
+  }
+}
+
+/* The shared 3D canvas, laid over an act's own picture. */
+.stage-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  ::view-transition-new(root) {
+    animation: none;
+  }
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+  }
 }

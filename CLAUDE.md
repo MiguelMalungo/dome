@@ -5,12 +5,13 @@ Marketing site for **D’OME**, a business selling wooden geodesic dome kits (DI
 ## Stack
 
 - Astro 7 static site, no UI framework. Node ≥ 22.22.
-- `npm run dev` (http://localhost:4321) · `npm run build` → `dist/` · `npm run preview` · `npm run photos` (Higgsfield)
+- `npm run dev` (http://localhost:4321) · `npm run build` → `dist/` · `npm run preview` · `npm run photos` (Higgsfield, for the video only)
+- three.js + Lenis, both loaded on demand. No GSAP: all motion runs on one small clock, `src/lib/clock.ts`.
 - System Node is 20; use Homebrew's `node@22` (`/opt/homebrew/opt/node@22/bin`).
 - The project lives in `~/Developer/dome`, outside iCloud Drive (iCloud corrupted `node_modules`). Don't move it back.
 - Fonts: `@fontsource-variable/archivo` (width + weight axes), self-hosted.
 - Quote form: FormSubmit (`business.formAction` in `src/config.ts` → formsubmit.co, CC + subject there too). Empty `formAction` falls back to Netlify Forms (`data-netlify`).
-- Hosting: GitHub Pages at https://miguelmalungo.github.io/dome/ (`npm run deploy` → `gh-pages` branch). Served under `base: '/dome'`: build every internal link or `public/` asset URL with `withBase()` (`src/lib/url.ts`) or `paths` (`src/i18n/ui.ts`), never a bare `/…`.
+- Hosting: https://domehome.pt on Vercel. **Pushing to `main` publishes.** `npm run deploy` only updates the older GitHub Pages copy at https://miguelmalungo.github.io/dome/, which is served under `/dome`: build every internal link or `public/` asset URL with `withBase()` (`src/lib/url.ts`) or `paths` / `pathOf()` (`src/i18n/ui.ts`), never a bare `/…`.
 - `docs/business-brief.md` is internal: kept out of the public repo via `.git/info/exclude`.
 
 ## Languages
@@ -21,15 +22,18 @@ Marketing site for **D’OME**, a business selling wooden geodesic dome kits (DI
 
 ## Structure
 
-- `src/components/HomePage.astro`: the one-page home, sections in order: Hero (+ facts), HowItWorks, Models, Covers, Sustainability, Services, Faq, QuoteForm.
-- Section anchors are Portuguese in both languages: `#como-funciona #modelos #revestimentos #sustentabilidade #construimos #perguntas #orcamento`.
+- `DESIGN.md`: the idea behind the site, the palette, type and motion rules. Read it before changing how something looks or moves.
+- `src/components/HomePage.astro`: the one-page home, sections in order: Hero, Facts, HowItWorks, Models, Covers, Sustainability, Services, Faq, QuoteForm. Other pages: privacy, thanks, 404.
+- Section anchors are Portuguese in both languages: `#como-funciona #modelos #revestimentos #sustentabilidade #construimos #perguntas #orcamento`. The manual's four pages are `#passo-1` … `#passo-4`.
 - `src/config.ts`: contact details (empty = hidden) and model specs.
 - `src/components/Logo.astro`: the D’OME wordmark as inline SVG (`lattice` | `solid`), coloured by `currentColor`.
-- `src/components/Visual.astro` + `src/lib/photos.ts`: shows `src/assets/photos/<name>.(jpg|png|webp|avif)` if it exists, otherwise the illustration. Photo list: `docs/images.md`.
-- `scripts/photos/higgsfield.mjs`: the photo prompts; generates them via the Higgsfield API (keys in `.env`). Edit prompts there, not in the docs.
-- `src/illustrations/*.svg`: dome drawings generated from real 3V 5/8 geometry by `python3 scripts/illustrations/render.py` (pure Python). Don't hand-edit them; change the script and re-run.
+- `src/assets/plates/` + `src/lib/plates.ts`: the photos. They are Blender renders of the site's own dome, made and exported by `scripts/photos/` (how: `docs/images.md`). Don't swap one for another picture: the live 3D lines up with them pixel for pixel.
+- `src/lib/drawing.ts`: dome elevations and plans as SVG, drawn at build time from the same geometry. `src/lib/plans.ts`: the example floor plans, in metres.
+- `src/assets/photos/`, `src/illustrations/*.svg` and `scripts/photos/higgsfield.mjs` are only used by the promo video. The drawings come from `python3 scripts/illustrations/render.py`; don't hand-edit them.
 - `brand/`: logo files (SVG + PNG) for use outside the site.
-- 3D + motion (progressive enhancement): `Base.astro` adds `html.stage` only with WebGL 2, no reduced motion and no data saver; without it the site is the plain photo/card version. `src/lib/dome/` builds the dome in three.js from the same 3V 5/8 geometry (`geometry.ts`, 105 faces: 75 A + 30 B), one timber frame + one cover panel per face (`DomeModel.ts`), and a stage with drag/hover (`Viewer.ts`). `src/scripts/hero-stage.ts`: load sequence (frames assemble, headline widens on Archivo's `wdth` axis) and the pinned scroll (cladding → triangle reveal of the hero photo). `src/scripts/covers-stage.ts`: choosing a cover flips the panels. GSAP (ScrollTrigger, SplitText), Lenis and three.js are dynamic imports. Keep motion to these moments: no generic fade-ins on every section.
+- 3D + motion (progressive enhancement): `Base.astro` adds `html.stage` only with WebGL 2 on a real GPU, no reduced motion and no data saver; without it every section has its own still pictures, and the page is complete. If the 3D fails later, `src/scripts/home.ts` removes the class.
+- `src/lib/dome/`: `geometry.ts` (3V 5/8, 105 faces: 75 A + 30 B, and `envelope()` for the 18 % claim) → `pieces.ts` (one timber frame + one panel per face, shared with Blender) → three scenes, one canvas that moves between them (`stage.ts`): `HeroAct.ts` (panels fly onto the photographed structure; the twelve triangles the porch touches arrive last, as one wall), `ManualAct.ts` (the drawing; its `target` runs from 0 to 4, one whole number per page), `CoversAct.ts` (panels flip to another skin; click one to make it a window). `plate.ts` keeps the live camera and the photos in register.
+- `src/scripts/`: `home.ts` starts the hero, turns the manual's pages (with or without the 3D) and loads the other two scenes when they come near; `manual.ts`, `covers.ts` (also hands the chosen dome to the quote form), `smooth-scroll.ts`. Keep motion to these moments: no generic fade-ins on every section.
 - `video/`: separate Remotion project (own `package.json`) for the 9:16 Reels/TikTok promo, PT + EN. Copy in `video/src/copy.ts` (same rules: European Portuguese, no invented numbers). Every scene starts on a bar of the beat map in `video/src/timeline.ts`; keep cuts on the grid (`bar(n)`; 90.75 BPM, so a beat is 19.83 frames; video starts on the downbeat at 0:31.8, big drop at `bar(4)`, break and end card from `bar(12)`). Text stays inside `SAFE` (Reels/TikTok UI).
 
 ## Brand
@@ -46,7 +50,8 @@ Marketing site for **D’OME**, a business selling wooden geodesic dome kits (DI
 
 ## Open TODOs
 
-- [ ] Real domain in `astro.config.mjs` (`SITE`, and `BASE` back to `'/'`) — currently GitHub Pages.
-- [ ] Email / phone / Instagram in `src/config.ts`.
-- [ ] Privacy policy page (the form collects personal data — GDPR).
-- [ ] Quote form: doesn't work on GitHub Pages (405). Set `business.formAction` to a form service, or move hosting to Netlify, then test end to end.
+- [ ] Phone / Instagram in `src/config.ts` (email is set).
+- [ ] Privacy page (`/privacidade/`, `/en/privacy/`): the owner must check it, above all who is responsible for the data and how long requests are kept.
+- [ ] Quote form: send one real request from https://domehome.pt and check that it arrives (FormSubmit asks the inbox to confirm a new sender once).
+- [ ] FSC®/PEFC line and delivery area: still unconfirmed (see the brief).
+- [ ] The GitHub Pages copy is still online and competes with domehome.pt in search. Take it down when nobody needs it.

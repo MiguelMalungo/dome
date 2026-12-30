@@ -1,8 +1,9 @@
 ---
 import '../styles/global.css';
+import archivo from '@fontsource-variable/archivo/files/archivo-latin-wdth-normal.woff2?url';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
-import { t, paths, type Lang } from '../i18n/ui';
+import { t, pathOf, type Lang, type Page } from '../i18n/ui';
 import { withBase } from '../lib/url';
 import Analytics from '@vercel/analytics/astro';
 import SpeedInsights from '@vercel/speed-insights/astro';
@@ -12,14 +13,14 @@ interface Props {
   lang: Lang;
   title?: string;
   description?: string;
-  page?: 'home' | 'thanks';
+  page?: Page;
   noindex?: boolean;
 }
 const { lang, title, description, page = 'home', noindex = false } = Astro.props;
 const c = t(lang);
 const other: Lang = lang === 'pt' ? 'en' : 'pt';
-const canonical = new URL(paths[lang][page], Astro.site);
-const alternate = new URL(paths[other][page], Astro.site);
+const canonical = new URL(pathOf(lang, page), Astro.site);
+const alternate = new URL(pathOf(other, page), Astro.site);
 const pageTitle = title ?? c.meta.title;
 const pageDescription = description ?? c.meta.description;
 ---
@@ -30,21 +31,33 @@ const pageDescription = description ?? c.meta.description;
     <meta charset="utf-8" />
     <meta name="google-site-verification" content="q3oXMQ75MoTNJnHGJGF9Tbish5b9LILcntHY5juE-wA" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <style is:inline>/* Page transitions (global.css). Inline: the browser decides before the stylesheet is in. */@view-transition{navigation:auto}</style>
     <title>{pageTitle}</title>
     <meta name="description" content={pageDescription} />
     {noindex && <meta name="robots" content="noindex" />}
-    <link rel="canonical" href={canonical} />
-    <link rel="alternate" hreflang={lang === 'pt' ? 'pt-PT' : 'en'} href={canonical} />
-    <link rel="alternate" hreflang={other === 'pt' ? 'pt-PT' : 'en'} href={alternate} />
-    <link rel="alternate" hreflang="x-default" href={new URL(paths.pt[page], Astro.site)} />
+    {
+      page !== 'missing' && (
+        <>
+          <link rel="canonical" href={canonical} />
+          <link rel="alternate" hreflang={lang === 'pt' ? 'pt-PT' : 'en'} href={canonical} />
+          <link rel="alternate" hreflang={other === 'pt' ? 'pt-PT' : 'en'} href={alternate} />
+          <link rel="alternate" hreflang="x-default" href={new URL(pathOf('pt', page), Astro.site)} />
+        </>
+      )
+    }
+    <link rel="preload" href={archivo} as="font" type="font/woff2" crossorigin />
     <link rel="icon" href={withBase('/favicon.svg')} type="image/svg+xml" />
     <link rel="apple-touch-icon" href={withBase('/apple-touch-icon.png')} />
-    <meta name="theme-color" content="#1E3D34" />
+    <meta name="theme-color" content="#142A22" />
     <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="D’OME" />
     <meta property="og:title" content={pageTitle} />
     <meta property="og:description" content={pageDescription} />
     <meta property="og:url" content={canonical} />
-    <meta property="og:image" content={new URL(withBase('/og.png'), Astro.site)} />
+    <meta property="og:image" content={new URL(withBase('/og.jpg'), Astro.site)} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={c.hero.altNight} />
     <meta property="og:locale" content={lang === 'pt' ? 'pt_PT' : 'en_GB'} />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="alternate" type="text/plain" href={withBase('/llms.txt')} title="llms.txt" />
@@ -52,22 +65,22 @@ const pageDescription = description ?? c.meta.description;
     <Analytics />
     <SpeedInsights />
     <script is:inline>
-      // Stage mode (3D hero, smooth scroll) only with WebGL 2, without reduced motion or data saver.
+      // Stage mode (live 3D, smooth scroll) only with WebGL 2 on a real GPU, without reduced motion or data saver.
       (function () {
         try {
           var c = document.createElement('canvas');
-          var ok = !matchMedia('(prefers-reduced-motion: reduce)').matches && !(navigator.connection && navigator.connection.saveData) && c.getContext('webgl2');
+          var ok = !matchMedia('(prefers-reduced-motion: reduce)').matches && !(navigator.connection && navigator.connection.saveData) && c.getContext('webgl2', { failIfMajorPerformanceCaveat: true });
           if (ok) document.documentElement.classList.add('stage');
         } catch (e) {}
       })();
     </script>
   </head>
-  <body>
+  <body class={`page-${page}`}>
     <a class="skip-link" href="#main">{c.nav.skip}</a>
     <Header lang={lang} page={page} />
-    <main id="main">
+    <main id="main" tabindex="-1">
       <slot />
     </main>
-    <Footer lang={lang} />
+    <Footer lang={lang} page={page} />
   </body>
 </html>

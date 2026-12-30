@@ -1,26 +1,61 @@
 ---
+// Why a dome is a light way to build. The drawing compares it with a box of the same floor and volume,
+// both to scale and both counted in triangles: every number comes from envelope() in lib/dome/geometry.ts.
 import { t, type Lang } from '../i18n/ui';
+import { envelope, sphereRadius } from '../lib/dome/geometry';
+import { facets, path } from '../lib/drawing';
 
 interface Props {
   lang: Lang;
 }
 const { lang } = Astro.props;
 const c = t(lang).sustainability;
-// Dome seen from above, same geometry as the O in the logo.
-const TOP =
-  'M0 -54.3L-51.6 -16.8L-31.9 43.9L31.9 43.9L51.6 -16.8ZM0 -87.9L-51.7 -71.1L-83.6 -27.2L-83.6 27.2L-51.7 71.1L0 87.9L51.7 71.1L83.6 27.2L83.6 -27.2L51.7 -71.1ZM0 0L0 -54.3M0 0L-51.6 -16.8M0 0L-31.9 43.9M0 0L31.9 43.9M0 0L51.6 -16.8M0 -54.3L0 -87.9M0 -54.3L-51.7 -71.1M0 -54.3L51.7 -71.1M-51.6 -16.8L-51.7 -71.1M-51.6 -16.8L-83.6 -27.2M-51.6 -16.8L-83.6 27.2M-31.9 43.9L-83.6 27.2M-31.9 43.9L-51.7 71.1M-31.9 43.9L0 87.9M31.9 43.9L0 87.9M31.9 43.9L51.7 71.1M31.9 43.9L83.6 27.2M51.6 -16.8L83.6 27.2M51.6 -16.8L83.6 -27.2M51.6 -16.8L51.7 -71.1M0 -87.9L-31.9 -98.2M0 -87.9L31.9 -98.2M-51.7 -71.1L-31.9 -98.2M-51.7 -71.1L-83.6 -60.7M-83.6 -27.2L-83.6 -60.7M-83.6 -27.2L-103.3 0M-83.6 27.2L-103.3 0M-83.6 27.2L-83.6 60.7M-51.7 71.1L-83.6 60.7M-51.7 71.1L-31.9 98.2M0 87.9L-31.9 98.2M0 87.9L31.9 98.2M51.7 71.1L31.9 98.2M51.7 71.1L83.6 60.7M83.6 27.2L83.6 60.7M83.6 27.2L103.3 0M83.6 -27.2L103.3 0M83.6 -27.2L83.6 -60.7M51.7 -71.1L83.6 -60.7M51.7 -71.1L31.9 -98.2';
+
+const e = envelope(6);
+const boxTriangles = Math.round((e.box / e.dome) * 105); // 129
+const M = 100;
+const R = sphereRadius(6) * M;
+// The count: triangles in rows, pointing up and down in turn.
+const S = 40;
+const TH = S * 0.866;
+const tri = (i: number, cols: number) => {
+  const [col, row] = [i % cols, Math.floor(i / cols)];
+  const [x, y] = [(col * S) / 2, row * TH];
+  return (col + row) % 2 === 0 ? `M${x} ${y + TH}h${S}l${-S / 2} ${-TH}z` : `M${x} ${y}h${S}l${-S / 2} ${TH}z`;
+};
+const friezes = [
+  { cols: 43, name: 'wide' },
+  { cols: 17, name: 'narrow' },
+];
 ---
 
-<section class="section sustain" id="sustentabilidade">
-  <svg class="sustain-bg" viewBox="-110 -110 220 220" aria-hidden="true">
-    <path d={TOP} fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"></path>
-    <circle r="103.3" fill="none" stroke="currentColor" stroke-width="3"></circle>
-  </svg>
-  <div class="wrap">
-    <div class="section-head">
-      <p class="eyebrow">{c.eyebrow}</p>
-      <h2>{c.title}</h2>
-    </div>
+<section class="section green" id="sustentabilidade">
+  <div class="wrap grid">
+    <h2>{c.title}</h2>
+
+    <figure class="compare">
+      <svg class="scale" viewBox="-303 -366 606 372" role="img" aria-label={c.compareAlt}>
+        {facets('front').map((f) => <path class={`t${f.tone}`} d={path(f, R)} />)}
+        <rect class="box" x={(-e.side / 2) * M} y={-e.wall * M} width={e.side * M} height={e.wall * M}></rect>
+      </svg>
+      <figcaption>{c.compare}<sup class="src"><a href="#nota-1" aria-label={`${c.sources}, 1`}>1</a></sup></figcaption>
+      <div class="count">
+        {
+          friezes.map(({ cols, name }) => (
+            <svg class={name} viewBox={`-1 -1 ${((cols + 1) * S) / 2 + 2} ${Math.ceil(boxTriangles / cols) * TH + 2}`} aria-hidden="true">
+              {[...Array(boxTriangles)].map((_, i) => (
+                <path class={i < 105 ? 'full' : 'empty'} d={tri(i, cols)} />
+              ))}
+            </svg>
+          ))
+        }
+        <ul class="note">
+          <li><i class="key full"></i>{c.dome}, 105</li>
+          <li><i class="key full"></i><i class="key empty"></i>{c.box}, {boxTriangles}</li>
+        </ul>
+      </div>
+    </figure>
+
     <ul class="points">
       {
         c.points.map((p) => (
@@ -29,8 +64,8 @@ const TOP =
             <p>
               {p.text}
               {p.note && (
-                <sup class="note">
-                  <a href={`#nota-${p.note}`} aria-label={`${c.sources} ${p.note}`}>
+                <sup class="src">
+                  <a href={`#nota-${p.note}`} aria-label={`${c.sources}, ${p.note}`}>
                     {p.note}
                   </a>
                 </sup>
@@ -40,8 +75,9 @@ const TOP =
         ))
       }
     </ul>
+
     <div class="sources">
-      <p class="sources-title">{c.sources}</p>
+      <h3 class="note">{c.sources}</h3>
       <ol>
         <li id="nota-1">{c.footnotes[0]}</li>
         <li id="nota-2"><a href={c.sourceUrl} rel="noopener">{c.footnotes[1]}</a></li>
@@ -51,93 +87,166 @@ const TOP =
 </section>
 
 <style>
-  .sustain {
-    position: relative;
-    overflow: hidden;
-    background: var(--ink);
-    color: #d6dfd9;
+  .green {
+    background: var(--ochre);
+    color: var(--deep);
+    --focus: var(--deep);
   }
-  .sustain-bg {
-    position: absolute;
-    width: min(820px, 90vw);
-    right: -14%;
-    top: -10%;
-    color: rgba(242, 243, 239, 0.07);
-    pointer-events: none;
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: clamp(40px, 6vw, 112px) clamp(16px, 2vw, 32px);
   }
-  .wrap {
-    position: relative;
+  h2 {
+    grid-column: 1 / 11;
+    max-width: 14ch;
   }
-  .sustain h2,
-  .sustain h3 {
-    color: var(--paper);
+  .compare {
+    grid-column: 1 / -1;
+    margin: 0;
+    display: grid;
+    grid-template-columns: subgrid;
+    align-items: end;
+    row-gap: 28px;
   }
-  .sustain .eyebrow {
-    color: #f0c46e;
+  figcaption {
+    grid-column: 8 / -1;
+    font-size: clamp(1.375rem, 1rem + 1.3vw, 2.125rem);
+    font-weight: 560;
+    line-height: 1.24;
+    letter-spacing: -0.012em;
+    text-wrap: balance;
+  }
+  .scale {
+    grid-column: 1 / 8;
+    overflow: visible;
+  }
+  .scale path {
+    fill: var(--deep);
+    stroke: var(--ochre);
+    stroke-width: 1.2;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+  }
+  .scale .t1 {
+    fill: #1e3d34;
+  }
+  .scale .t2 {
+    fill: #2e5446;
+  }
+  .box {
+    fill: none;
+    stroke: var(--white);
+    stroke-width: 3;
+    vector-effect: non-scaling-stroke;
+  }
+  .count {
+    grid-column: 1 / -1;
+    display: grid;
+    gap: 14px;
+    margin-top: clamp(20px, 3vw, 56px);
+  }
+  .count .narrow {
+    display: none;
+  }
+  .count path {
+    stroke: var(--ochre);
+    stroke-width: 3;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+  }
+  .count .full {
+    fill: var(--deep);
+  }
+  .count .empty {
+    fill: var(--white);
+  }
+  .count ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 1.4rem;
+  }
+  .count li {
+    display: flex;
+    align-items: center;
+    gap: 0.5em;
+  }
+  .key + .key {
+    margin-left: -0.3em;
+  }
+  .key {
+    width: 0.95em;
+    height: 0.82em;
+    clip-path: var(--tri-up);
+    background: var(--deep);
+  }
+  .key.empty {
+    background: var(--white);
   }
   .points {
+    grid-column: 1 / -1;
     list-style: none;
     margin: 0;
     padding: 0;
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 44px 40px;
+    gap: clamp(32px, 4vw, 64px) clamp(24px, 3.4vw, 64px);
   }
   .points li {
     display: grid;
-    gap: 10px;
     align-content: start;
-    padding-top: 22px;
-    border-top: 1px solid rgba(242, 243, 239, 0.22);
-    position: relative;
+    gap: 0.6rem;
   }
-  .points li::before {
-    content: '';
-    position: absolute;
-    top: -1px;
-    left: 0;
-    width: 22px;
-    height: 3px;
-    background: var(--accent);
+  .points h3 {
+    font-size: clamp(1.375rem, 1.1rem + 0.8vw, 1.875rem);
   }
   .points p {
-    color: #c9d4cd;
-  }
-  .points .note a,
-  .sources a {
-    color: #f0c46e;
+    max-width: 42ch;
   }
   .sources {
-    margin-top: clamp(48px, 6vw, 72px);
-    font-size: 0.85rem;
-    color: #aebcb4;
-    max-width: 52rem;
+    grid-column: 1 / -1;
+    display: grid;
+    gap: 0.4rem;
+    font-size: var(--step--1);
   }
-  .sources-title {
-    font-weight: 700;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    font-size: 0.75rem;
-    margin-bottom: 6px;
+  .sources h3 {
+    letter-spacing: 0;
   }
   .sources ol {
     margin: 0;
-    padding-left: 1.2em;
-    display: grid;
-    gap: 4px;
+    padding-left: 1.3em;
+    max-width: 90ch;
+  }
+  .sources li {
+    scroll-margin-top: 120px;
   }
   .sources li:target {
-    color: var(--paper);
+    font-weight: 700;
   }
-  @media (max-width: 960px) {
+  @media (max-width: 1000px) {
+    h2 {
+      grid-column: 1 / -1;
+    }
+    .scale,
+    figcaption {
+      grid-column: 1 / -1;
+    }
     .points {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
-  @media (max-width: 600px) {
+  @media (max-width: 640px) {
     .points {
       grid-template-columns: minmax(0, 1fr);
-      gap: 32px;
+    }
+    .count .wide {
+      display: none;
+    }
+    .count .narrow {
+      display: block;
     }
   }
 </style>

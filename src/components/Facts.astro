@@ -1,0 +1,62 @@
+---
+// Four true things about a D'OME, said in one breath.
+import { t, type Lang } from '../i18n/ui';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+const { facts } = t(lang);
+// "CO₂" with a real subscript: the font has no ₂.
+const co2 = (s: string) => s.replace(/₂/g, '<sub>2</sub>');
+---
+
+<section class="facts">
+  <ul class="wrap">
+    {
+      facts.map((f) => (
+        <li>
+          {f.pre} <strong>{f.value}</strong> <Fragment set:html={co2(f.label)} />.
+          {f.note && (
+            <sup class="src">
+              <a href={`#nota-${f.note}`} aria-label={`${t(lang).sustainability.sources}, ${f.note}`}>
+                {f.note}
+              </a>
+            </sup>
+          )}{' '}
+        </li>
+      ))
+    }
+  </ul>
+</section>
+
+<style>
+  .facts {
+    padding-block: clamp(88px, 13vw, 208px);
+    background: var(--deep);
+    color: var(--paper);
+    --focus: var(--ochre);
+  }
+  ul {
+    margin-block: 0;
+    list-style: none;
+    font-size: clamp(1.75rem, 0.9rem + 3.5vw, 4.5rem);
+    font-weight: 380;
+    line-height: 1.16;
+    letter-spacing: -0.022em;
+  }
+  li {
+    display: inline;
+  }
+  strong {
+    color: var(--ochre);
+    font-weight: 800;
+    font-stretch: 115%;
+    letter-spacing: -0.035em;
+    white-space: nowrap;
+  }
+  .src {
+    font-size: 0.4em;
+    vertical-align: 0.9em;
+  }
+</style>

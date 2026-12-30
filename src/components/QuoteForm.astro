@@ -1,6 +1,7 @@
 ---
 import { business, models } from '../config';
 import { t, paths, type Lang } from '../i18n/ui';
+import { facets, path } from '../lib/drawing';
 
 interface Props {
   lang: Lang;
@@ -12,24 +13,26 @@ const useNetlify = !business.formAction;
 const action = business.formAction || paths[lang].thanks;
 const next = new URL(paths[lang].thanks, Astro.site ?? Astro.url).href;
 const netlifyAttrs = useNetlify ? { 'data-netlify': 'true', 'netlify-honeypot': 'company' } : {};
+const dome = facets('front');
+// Words with a hyphen ("Conte-nos") never break.
+const title = c.title.replace(/\S+-\S+/g, '<span class="whole">$&</span>');
 ---
 
 <section class="section quote" id="orcamento">
-  <div class="wrap quote-grid">
-    <div class="quote-intro">
-      <p class="eyebrow">{c.eyebrow}</p>
-      <h2>{c.title}</h2>
+  <div class="wrap grid">
+    <div class="intro">
+      <h2 set:html={title} />
       <p class="lead">{c.lead}</p>
       {
         business.email && (
-          <p class="direct">
+          <p>
             {c.or} <a href={`mailto:${business.email}`}>{business.email}</a>
           </p>
         )
       }
     </div>
 
-    <form class="form" name="orcamento" method="POST" action={action} {...netlifyAttrs}>
+    <form name="orcamento" method="POST" action={action} {...netlifyAttrs} data-quote data-errors={JSON.stringify(c.errors)}>
       {useNetlify && <input type="hidden" name="form-name" value="orcamento" />}
       {
         !useNetlify && (
@@ -46,181 +49,421 @@ const netlifyAttrs = useNetlify ? { 'data-netlify': 'true', 'netlify-honeypot': 
         <label>Company <input name={useNetlify ? 'company' : '_honey'} tabindex="-1" autocomplete="off" /></label>
       </p>
 
-      <div class="row two">
-        <label>
-          <span>{c.name} <abbr title={c.required}>*</abbr></span>
-          <input name="name" required autocomplete="name" />
+      <fieldset class="sizes">
+        <legend>{c.model}</legend>
+        {
+          models.map((m) => (
+            <label class="size">
+              <input type="radio" name="model" value={m.id} />
+              <span>
+                <svg viewBox="-104 -122 208 124" style={`--d:${m.diameter}`} aria-hidden="true">
+                  {dome.map((f) => (
+                    <path d={path(f, 100)} />
+                  ))}
+                </svg>
+                {all.models.items[m.id].name}
+              </span>
+            </label>
+          ))
+        }
+        <label class="size">
+          <input type="radio" name="model" value="" checked />
+          <span>{c.unsure}</span>
         </label>
-        <label>
-          <span>{c.email} <abbr title={c.required}>*</abbr></span>
-          <input name="email" type="email" required autocomplete="email" />
+      </fieldset>
+
+      <fieldset>
+        <legend>{c.cover}</legend>
+        {
+          [...all.covers.items.map((cv) => [cv.id, cv.name]), ['mixed', c.mixed], ['', c.unsure]].map(([value, name]) => (
+            <label class="pick">
+              <input type="radio" name="cover" value={value} checked={value === ''} />
+              <span>{name}</span>
+            </label>
+          ))
+        }
+        <p class="choice" data-choice hidden>
+          <span>{c.config}: <strong data-choice-text></strong></span>
+          <button type="button" data-choice-clear>{c.clear}</button>
+          <input type="hidden" name="configuration" disabled />
+        </p>
+      </fieldset>
+
+      <fieldset>
+        <legend>{c.service}</legend>
+        {
+          [...all.services.items.map((s) => [s.name, s.name]), ['', c.unsure]].map(([value, name]) => (
+            <label class="pick">
+              <input type="radio" name="service" value={value} checked={value === ''} />
+              <span>{name}</span>
+            </label>
+          ))
+        }
+      </fieldset>
+
+      <div class="fields">
+        <label class="field">
+          <span>{c.name}</span>
+          <input name="name" required autocomplete="name" aria-describedby="err-name" />
+          <em class="error" id="err-name"></em>
         </label>
-      </div>
-      <div class="row two">
-        <label>
-          <span>{c.phone}</span>
+        <label class="field">
+          <span>{c.email}</span>
+          <input name="email" type="email" required autocomplete="email" aria-describedby="err-email" />
+          <em class="error" id="err-email"></em>
+        </label>
+        <label class="field">
+          <span>{c.phone} <small>({c.optional})</small></span>
           <input name="phone" type="tel" autocomplete="tel" />
         </label>
-        <label>
-          <span>{c.location}</span>
+        <label class="field">
+          <span>{c.location} <small>({c.optional})</small></span>
           <input name="location" placeholder={c.locationHint} autocomplete="address-level2" />
         </label>
-      </div>
-      <div class="row three">
-        <label>
-          <span>{c.model}</span>
-          <select name="model" id="quote-model">
-            <option value="">{c.unsure}</option>
-            {models.map((m) => <option value={m.id}>{all.models.items[m.id].name}</option>)}
-          </select>
-        </label>
-        <label>
-          <span>{c.cover}</span>
-          <select name="cover">
-            <option value="">{c.unsure}</option>
-            {all.covers.items.map((cv) => <option value={cv.id}>{cv.name}</option>)}
-            <option value="mixed">{c.mixed}</option>
-          </select>
-        </label>
-        <label>
-          <span>{c.service}</span>
-          <select name="service">
-            <option value="">{c.unsure}</option>
-            {all.services.items.map((s) => <option value={s.name}>{s.name}</option>)}
-          </select>
+        <label class="field wide">
+          <span>{c.message} <small>({c.optional})</small></span>
+          <textarea name="message" rows="4" placeholder={c.messageHint}></textarea>
         </label>
       </div>
-      <label>
-        <span>{c.message}</span>
-        <textarea name="message" rows="5" placeholder={c.messageHint}></textarea>
-      </label>
-      <label class="consent">
-        <input type="checkbox" name="consent" required />
-        <span>{c.consent}</span>
-      </label>
-      <button class="btn" type="submit">{c.submit}</button>
+
+      <div class="end">
+        <label class="consent">
+          <input type="checkbox" name="consent" required aria-describedby="err-consent" />
+          <span>{c.consent}</span>
+        </label>
+        <a class="policy" href={paths[lang].privacy}>{all.privacy.title}</a>
+        <em class="error" id="err-consent"></em>
+        <button class="btn" type="submit">{c.submit}</button>
+      </div>
     </form>
   </div>
 </section>
 
 <script>
-  // "Get a quote" buttons on the model cards preselect the model in the form.
-  const select = document.querySelector<HTMLSelectElement>('#quote-model');
-  document.querySelectorAll<HTMLAnchorElement>('a[data-model]').forEach((a) =>
-    a.addEventListener('click', () => {
-      if (select) select.value = a.dataset.model ?? '';
-    }),
-  );
+  const form = document.querySelector<HTMLFormElement>('[data-quote]')!;
+  const choose = (name: string, value: string) => {
+    const input = [...form.querySelectorAll<HTMLInputElement>(`input[name="${name}"]`)].find((i) => i.value === value);
+    if (input) input.checked = true;
+  };
+
+  // "Get a quote" links elsewhere on the page fill in what they are about.
+  document.querySelectorAll<HTMLAnchorElement>('a[data-model]').forEach((a) => a.addEventListener('click', () => choose('model', a.dataset.model!)));
+  document.querySelectorAll<HTMLAnchorElement>('a[data-service]').forEach((a) => a.addEventListener('click', () => choose('service', a.dataset.service!)));
+
+  // The dome put together in "Revestimentos" travels with the request.
+  const choice = form.querySelector<HTMLElement>('[data-choice]')!;
+  const config = form.querySelector<HTMLInputElement>('input[name="configuration"]')!;
+  const setChoice = (text: string) => {
+    choice.hidden = !text;
+    config.disabled = !text;
+    config.value = text;
+    choice.querySelector('[data-choice-text]')!.textContent = text;
+  };
+  document.addEventListener('dome:choice', (e) => {
+    const { cover, text } = (e as CustomEvent<{ cover: string; text: string }>).detail;
+    choose('cover', cover);
+    setChoice(text);
+  });
+  form.querySelector('[data-choice-clear]')!.addEventListener('click', () => {
+    setChoice('');
+    choose('cover', '');
+  });
+  // Picking another cover by hand replaces the assembled one.
+  form.querySelectorAll('input[name="cover"]').forEach((i) => i.addEventListener('change', () => setChoice('')));
+  // Without the live photo, the button still carries the chosen cover.
+  document.querySelector('[data-use]')?.addEventListener('click', () => {
+    const skin = document.querySelector<HTMLInputElement>('input[name="skin"]:checked');
+    if (skin && !document.querySelector('.covers.is-live')) choose('cover', skin.value);
+  });
+
+  // Errors in plain words, next to the field, once you leave it or try to send.
+  form.noValidate = true;
+  const errors: Record<string, string> = JSON.parse(form.dataset.errors!);
+  const check = (input: HTMLInputElement) => {
+    const bad = !input.validity.valid || (input.type === 'text' && !input.value.trim());
+    input.setAttribute('aria-invalid', String(bad));
+    document.getElementById(`err-${input.name}`)!.textContent = bad ? errors[input.name] : '';
+    return !bad;
+  };
+  const required = [...form.querySelectorAll<HTMLInputElement>('input[required]')];
+  for (const input of required) {
+    input.addEventListener('blur', () => (input.value || input.getAttribute('aria-invalid') === 'true') && check(input));
+    input.addEventListener(input.type === 'checkbox' ? 'change' : 'input', () => input.getAttribute('aria-invalid') === 'true' && check(input));
+  }
+  form.addEventListener('submit', (e) => {
+    const wrong = required.filter((input) => !check(input));
+    if (!wrong.length) return;
+    e.preventDefault();
+    wrong[0].focus();
+  });
 </script>
 
 <style>
   .quote {
-    background: var(--paper-2);
-  }
-  .quote-grid {
-    display: grid;
-    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
-    gap: clamp(32px, 6vw, 96px);
-    align-items: start;
-  }
-  .quote-intro {
-    display: grid;
-    gap: 20px;
-  }
-  .quote-intro .eyebrow {
-    margin-bottom: 0;
-  }
-  .direct {
-    font-weight: 600;
-  }
-  .form {
-    display: grid;
-    gap: 18px;
-    padding: clamp(22px, 3.5vw, 40px);
-    background: var(--white);
-    border-radius: var(--radius);
-  }
-  .row {
-    display: grid;
-    gap: 18px;
-  }
-  .row.two {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .row.three {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  label {
-    display: grid;
-    gap: 6px;
-    font-size: 0.9rem;
-    font-weight: 600;
+    background: var(--paper);
     color: var(--ink);
   }
-  abbr {
-    text-decoration: none;
-    color: var(--accent-text);
+  @media (min-width: 901px) and (max-width: 1400px) {
+    .pick {
+      --pad: 0.72em; /* one row of covers on a laptop */
+    }
   }
-  input,
-  select,
-  textarea {
-    width: 100%;
-    min-height: 48px;
-    padding: 11px 14px;
-    font: inherit;
-    font-weight: 400;
-    font-size: 1rem;
-    color: var(--text);
-    background: var(--paper);
-    border: 1.5px solid transparent;
-    border-radius: 10px;
-    transition: border-color 0.15s;
-  }
-  textarea {
-    resize: vertical;
-  }
-  input::placeholder,
-  textarea::placeholder {
-    color: #6b7670;
-  }
-  input:hover,
-  select:hover,
-  textarea:hover {
-    border-color: var(--line);
-  }
-  input:focus-visible,
-  select:focus-visible,
-  textarea:focus-visible {
-    outline: none;
-    border-color: var(--ink);
-    background: var(--white);
-  }
-  .consent {
-    grid-template-columns: auto minmax(0, 1fr);
+  .grid {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    gap: clamp(40px, 4vw, 72px);
     align-items: start;
-    gap: 12px;
-    font-weight: 400;
+  }
+  .intro {
+    display: grid;
+    gap: 1.4rem;
+    color: var(--text);
+  }
+  h2 {
+    color: var(--ink);
+    max-width: 9ch;
+  }
+  h2 {
+    font-size: calc(var(--step-4) * 0.92); /* three lines in both languages */
+  }
+  h2 :global(.whole) {
+    white-space: nowrap;
+  }
+  .intro a {
+    display: inline-block;
+    padding-block: 0.35rem;
+    font-weight: 700;
+    color: var(--ink);
+    overflow-wrap: anywhere;
+  }
+  form {
+    display: grid;
+    gap: clamp(28px, 2.6vw, 44px);
+  }
+  fieldset {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    min-width: 0;
+  }
+  legend,
+  .field > span {
+    padding: 0;
+    font-weight: 700;
+    font-size: 1.0625rem;
+  }
+  legend {
+    margin-bottom: 0.7rem;
+  }
+  small {
+    font-size: 0.94em;
+    font-weight: 500;
+    font-stretch: 80%;
     color: var(--muted);
   }
+  .pick,
+  .size {
+    position: relative;
+  }
+  .pick input,
+  .size input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+  .pick span,
+  .size > span {
+    display: flex;
+    align-items: center;
+    min-height: 48px;
+    padding: 0.4em var(--pad, 1em);
+    border-radius: 2px;
+    background: var(--white);
+    box-shadow: inset 0 0 0 1px var(--line);
+    font-weight: 600;
+    font-size: 1.0625rem;
+    transition:
+      background-color 0.2s,
+      color 0.2s,
+      box-shadow 0.2s;
+  }
+  .pick:hover span,
+  .size:hover > span {
+    box-shadow: inset 0 0 0 2px var(--ink);
+  }
+  .pick input:checked + span,
+  .size input:checked + span {
+    background: var(--ink);
+    color: var(--paper);
+    box-shadow: none;
+  }
+  .pick:has(:focus-visible),
+  .size:has(:focus-visible) {
+    outline: 3px solid var(--focus);
+    outline-offset: 2px;
+  }
+  /* Models drawn at their relative size. */
+  .sizes {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .size > span {
+    height: 100%;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: flex-start;
+    gap: 0.7rem;
+    padding: 0.9rem 1rem;
+  }
+  .size svg {
+    width: calc(var(--d) / 8 * 100%);
+    height: auto;
+  }
+  .size path {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1;
+    vector-effect: non-scaling-stroke;
+    transition: fill 0.2s;
+  }
+  .size input:checked + span path {
+    fill: var(--ochre);
+    stroke: var(--ink);
+  }
+  .choice {
+    flex-basis: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.35rem 0.35rem 0.35rem 1rem;
+    line-height: 1.3;
+    background: var(--ochre);
+    color: var(--deep);
+    border-radius: 2px;
+  }
+  .choice[hidden] {
+    display: none;
+  }
+  .choice button {
+    min-height: 44px;
+    padding: 0 1em;
+    border: 0;
+    background: none;
+    font: inherit;
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+    color: inherit;
+    cursor: pointer;
+  }
+  .fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 22px clamp(16px, 1.6vw, 28px);
+  }
+  .field {
+    display: grid;
+    align-content: start;
+    gap: 0.45rem;
+  }
+  .wide {
+    grid-column: 1 / -1;
+  }
+  .field input,
+  .field textarea {
+    width: 100%;
+    min-height: 52px;
+    padding: 0.7rem 0.9rem;
+    border: 0;
+    border-radius: 2px;
+    background: var(--white);
+    box-shadow: inset 0 0 0 1px #7f8c85;
+    color: var(--text);
+    font: inherit;
+    font-size: 1.0625rem;
+    transition: box-shadow 0.15s;
+  }
+  .field textarea {
+    resize: vertical;
+  }
+  ::placeholder {
+    color: #66726c;
+    opacity: 1;
+  }
+  .field input:hover,
+  .field textarea:hover {
+    box-shadow: inset 0 0 0 1px var(--ink);
+  }
+  .field input:focus-visible,
+  .field textarea:focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 2px;
+    box-shadow: inset 0 0 0 1px var(--ink);
+  }
+  [aria-invalid='true'] {
+    box-shadow: inset 0 0 0 2px #a5301c !important;
+  }
+  .error {
+    font-style: normal;
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: 1.3;
+    color: #a5301c;
+  }
+  .error:empty {
+    display: none;
+  }
+  .end {
+    display: grid;
+    justify-items: start;
+    gap: 0.9rem;
+  }
+  .consent {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.8rem;
+    max-width: 60ch;
+    line-height: 1.4;
+    cursor: pointer;
+  }
   .consent input {
-    width: 22px;
-    min-height: 22px;
-    height: 22px;
-    margin: 1px 0 0;
+    width: 24px;
+    height: 24px;
+    margin: 0.05em 0 0;
     accent-color: var(--ink);
   }
-  .form .btn {
-    justify-self: start;
+  .policy {
+    padding-block: 0.2rem;
+    margin-left: calc(24px + 0.8rem);
+    font-size: 1rem;
+    color: var(--ink);
+  }
+  .end .btn {
+    margin-top: 0.6rem;
+    min-height: 4rem;
+    padding-inline: 1.7rem 1.5rem;
+    font-size: 1.1875rem;
   }
   @media (max-width: 900px) {
-    .quote-grid {
+    .grid {
       grid-template-columns: minmax(0, 1fr);
     }
   }
   @media (max-width: 640px) {
-    .row.two,
-    .row.three {
+    .fields,
+    .sizes {
       grid-template-columns: minmax(0, 1fr);
+    }
+    .sizes {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
 </style>

@@ -1,476 +1,414 @@
 ---
-import { Image } from 'astro:assets';
-import Visual from './Visual.astro';
-import { getPhoto } from '../lib/photos';
+// The opening scene. Without the 3D stage: the photo of the structure, then the photo of the finished
+// house at night. With it: one long scroll in which 105 panels lock onto the structure (src/scripts/home.ts).
 import { t, type Lang } from '../i18n/ui';
-import heroSvg from '../illustrations/dome-hero.svg?raw';
+import { FORMATS, plate, srcset } from '../lib/plates';
 
 interface Props {
   lang: Lang;
 }
 const { lang } = Astro.props;
-const c = t(lang);
-const photo = getPhoto('hero');
+const c = t(lang).hero;
+const WIDE = [1600, 2400] as const;
+const SHOTS = { frame: 'hero-frame', ghost: 'hero-frame-ghost', house: 'hero-osb', night: 'hero-osb-night' };
+// Every size and format of the four photos, so the 3D can load the set the browser chose for the <img>.
+const sets = ['tall-900', ...WIDE.map((w) => `wide-${w}`)].flatMap((size) =>
+  FORMATS.map((f) => Object.fromEntries(Object.entries(SHOTS).map(([k, name]) => [k, plate(`${name}-${size}`, f)]))),
+);
+const wideSizes = 'max(100vw, 145vh)';
 ---
 
-<section
-  class:list={['hero', photo ? 'hero--photo' : 'hero--drawn']}
-  data-hero
-  data-label-a={c.how.frameA}
-  data-label-b={c.how.frameB}
-  data-tip-a={c.hero.tip.A}
-  data-tip-b={c.hero.tip.B}
->
-  <canvas class="hero-canvas" aria-hidden="true"></canvas>
-  <div class="hero-edge" aria-hidden="true"></div>
-  {
-    photo && (
-      <div class="hero-bg">
-        <Image src={photo} alt={c.hero.alt} widths={[800, 1280, 1920, 2560]} sizes="100vw" loading="eager" fetchpriority="high" />
-      </div>
-    )
-  }
-  <div class="wrap hero-grid">
-    <div class="hero-copy">
-      <p class="eyebrow">{c.hero.eyebrow}</p>
-      <h1>{c.hero.title}</h1>
-      <p class="lead">{c.hero.lead}</p>
-      <div class="hero-ctas">
-        <a class="btn" href="#modelos">{c.hero.ctaPrimary}</a>
-        <a class="btn btn--ghost" href="#orcamento">{c.hero.ctaSecondary}</a>
-      </div>
-      <ul class="hero-tags">
-        {c.hero.tags.map((tag) => <li>{tag}</li>)}
-      </ul>
+<section class="hero" data-hero data-sets={JSON.stringify(sets)} data-step="0">
+  <div class="pin">
+    <div class="stage" data-hero-stage>
+      <picture>
+        {FORMATS.map((f) => <source media="(max-aspect-ratio: 4/5)" type={`image/${f}`} srcset={plate('hero-frame-tall-900', f)} />)}
+        {FORMATS.map((f) => <source type={`image/${f}`} srcset={srcset('hero-frame-wide', WIDE, f)} sizes={wideSizes} />)}
+        <img src={plate('hero-frame-wide-1600', 'webp')} alt={c.altFrame} width="1600" height="1104" fetchpriority="high" />
+      </picture>
     </div>
-    {
-      !photo && (
-        <div class="hero-art">
-          <Visual name="hero-illustration" alt={c.hero.alt} illustration={heroSvg} loading="eager" />
-        </div>
-      )
-    }
-  </div>
-  {
-    photo && (
-      <div class="wrap hero-statement-wrap">
-        <p class="hero-statement">{c.hero.statement}</p>
-      </div>
-    )
-  }
-  <p class="hero-hint" aria-hidden="true">
-    <svg viewBox="0 0 36 12" width="36" height="12"><path d="M0 6l6-5v10zM36 6l-6-5v10z" fill="currentColor"></path></svg>
-    {c.hero.drag}
-  </p>
-  <div class="dome-tip" aria-hidden="true"><strong></strong><span></span></div>
-</section>
 
-<script>
-  import { initHeroStage } from '../scripts/hero-stage';
-  initHeroStage();
-</script>
-
-<section class="facts" aria-label="D’OME">
-  <div class="wrap">
-    <ul class="facts-list">
+    <h1 class="big title">
       {
-        c.facts.map((f) => (
-          <li>
-            <strong>{f.value}</strong>
-            <span>
-              {f.label}
-              {f.note && (
-                <sup class="note">
-                  <a href={`#nota-${f.note}`} aria-label={`${c.sustainability.sources} ${f.note}`}>
-                    {f.note}
-                  </a>
-                </sup>
-              )}
-            </span>
-          </li>
+        c.title.map((line, i) => (
+          <span class="line">
+            {line.map((words, j) => (
+              <Fragment>
+                <span class="cut" style={`--i:${i * 2 + j}`}>
+                  {words}
+                </span>{' '}
+              </Fragment>
+            ))}
+          </span>
         ))
       }
-    </ul>
+    </h1>
+    {
+      c.captions.map((parts, i) => (
+        <p class="big caption" data-for={i + 1}>
+          {parts.map((words, j) => (
+            <Fragment>
+              <span class="cut" style={`--i:${j}`}>
+                {words}
+              </span>{' '}
+            </Fragment>
+          ))}
+        </p>
+      ))
+    }
+
+    <p class="intro lead">{c.lead}</p>
+    <div class="actions">
+      <a class="btn" href="#modelos">{c.ctaPrimary}</a>
+      <a class="btn btn--light" href="#orcamento">{c.ctaSecondary}</a>
+    </div>
+    <p class="count" aria-hidden="true"><b data-count>0</b><span class="note">{c.count}</span></p>
+    <p class="tip note" data-tip data-a={c.tip.A} data-b={c.tip.B} aria-hidden="true"></p>
   </div>
+
+  <figure class="after">
+    <picture>
+      {FORMATS.map((f) => <source media="(max-aspect-ratio: 4/5)" type={`image/${f}`} srcset={plate('hero-osb-night-tall-900', f)} />)}
+      {FORMATS.map((f) => <source type={`image/${f}`} srcset={srcset('hero-osb-night-wide', WIDE, f)} sizes={wideSizes} />)}
+      <img src={plate('hero-osb-night-wide-1600', 'webp')} alt={c.altNight} width="1600" height="1104" loading="lazy" decoding="async" />
+    </picture>
+    <figcaption class="big">{c.captions.slice(0, 2).flat().join(' ')}</figcaption>
+  </figure>
 </section>
 
 <style>
   .hero {
     position: relative;
+    background: var(--deep);
+    color: var(--ink);
+  }
+  .pin {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto auto 1fr auto;
+    height: calc(100svh - var(--header));
+    min-height: 460px;
     overflow: hidden;
   }
-  .hero--drawn {
-    padding-block: clamp(48px, 7vw, 96px) clamp(24px, 4vw, 48px);
+  .stage {
+    grid-area: 1 / 1 / -1 / -1;
+    position: relative;
+    overflow: hidden;
+    container-type: size;
   }
-  .hero-grid {
-    display: grid;
-    grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
-    align-items: center;
-    gap: clamp(24px, 4vw, 56px);
-  }
-  .hero-copy {
-    display: grid;
-    gap: 22px;
-    max-width: 40rem;
-  }
-  .hero-copy h1 {
-    font-size: clamp(2.5rem, 5.2vw, 4.4rem);
-  }
-  .hero-copy .eyebrow {
-    margin-bottom: 0;
-  }
-  .hero-ctas {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 12px;
-    margin-top: 6px;
-  }
-  .hero-tags {
-    list-style: none;
-    margin: 4px 0 0;
-    padding: 0;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px 20px;
-    font-size: 0.9rem;
-    font-weight: 600;
-    color: var(--muted);
-  }
-  .hero-tags li {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-  }
-  .hero-tags li::before {
-    content: '';
-    width: 9px;
-    height: 8px;
-    background: var(--wood);
-    clip-path: polygon(50% 0, 100% 100%, 0 100%);
-  }
-  .hero-art {
-    margin-right: calc(-1 * var(--gutter));
-  }
-
-  /* Photo version */
-  .hero--photo {
-    min-height: min(88vh, 860px);
-    display: flex;
-    align-items: flex-end;
-    padding-block: 140px clamp(48px, 7vw, 96px);
-    color: var(--paper);
-  }
-  .hero-bg {
+  /* Keeps the whole dome in the frame: the deck never drops below the bottom edge. */
+  .hero img {
     position: absolute;
     inset: 0;
-  }
-  .hero-bg :global(img) {
     width: 100%;
     height: 100%;
     object-fit: cover;
-    object-position: 68% center; /* keeps the dome (right third of the photo) in view on narrow screens */
-  }
-  .hero-bg::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background:
-      linear-gradient(90deg, rgba(14, 30, 24, 0.82) 0%, rgba(14, 30, 24, 0.55) 45%, rgba(14, 30, 24, 0.08) 75%),
-      linear-gradient(0deg, rgba(14, 30, 24, 0.55) 0%, rgba(14, 30, 24, 0) 45%);
-  }
-  .hero--photo .hero-grid {
-    position: relative;
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .hero--photo h1 {
-    color: var(--paper);
-  }
-  .hero--photo .lead,
-  .hero--photo .hero-tags {
-    color: #dfe6e1;
-  }
-  .hero--photo .eyebrow {
-    color: #f0c46e;
-  }
-  .hero--photo .btn {
-    background: var(--paper);
-    border-color: var(--paper);
-    color: var(--ink);
-  }
-  .hero--photo .btn--ghost {
-    background: transparent;
-    color: var(--paper);
-  }
-  .hero--photo .btn--ghost:hover {
-    background: var(--paper);
-    color: var(--ink);
+    object-position: 75% min(0px, max(100cqh - 69cqw, 96cqh - 57.3cqw));
   }
 
-  .facts {
-    padding-block: 8px clamp(40px, 6vw, 72px);
-  }
-  .hero--photo + .facts {
-    padding-top: clamp(40px, 6vw, 72px);
-  }
-  .facts-list {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    border-top: 2px solid var(--ink);
-  }
-  .facts-list li {
-    display: grid;
-    gap: 6px;
-    align-content: start;
-    padding: 22px 22px 6px 0;
-  }
-  .facts-list li + li {
-    padding-left: 22px;
-    border-left: 1px solid var(--line);
-  }
-  .facts-list strong {
-    font-size: clamp(1.7rem, 2.6vw, 2.3rem);
+  .big {
+    font-size: min(6.9vw, 13.4svh);
     font-weight: 800;
     font-stretch: 115%;
-    color: var(--ink);
-    line-height: 1.1;
+    line-height: 0.94;
+    letter-spacing: -0.035em;
+  }
+  .title,
+  .caption {
+    grid-area: 1 / 1 / 2 / -1;
+    margin: clamp(8px, 1.4vw, 28px) var(--gutter) 0;
+    z-index: 1;
+  }
+  .line {
+    display: block;
+  }
+  .title,
+  .caption {
     white-space: nowrap;
   }
-  .facts-list span {
-    font-size: 0.95rem;
-    line-height: 1.45;
-    color: var(--muted);
+  .cut {
+    display: inline-block;
   }
-
-  @media (max-width: 900px) {
-    .hero-grid {
-      grid-template-columns: minmax(0, 1fr);
-    }
-    .hero-art {
-      margin-inline: calc(-1 * var(--gutter));
-      order: -1;
-    }
-    .facts-list {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-    .facts-list li + li:nth-child(3) {
-      padding-left: 0;
-      border-left: 0;
-    }
-    .facts-list li:nth-child(n + 3) {
-      border-top: 1px solid var(--line);
-    }
-  }
-
-  /* Stage mode (html.stage): the 3D dome assembles on a dusk stage; scrolling opens onto the photo. */
-  .hero-canvas,
-  .hero-edge,
-  .hero-statement-wrap,
-  .hero-hint,
-  .dome-tip {
+  .caption {
     display: none;
   }
-  :global(.stage) .hero {
-    min-height: 100svh;
-    margin-top: calc(-1 * var(--header-h));
-    padding-block: calc(var(--header-h) + 40px) clamp(40px, 6vw, 80px);
+  .intro {
+    grid-area: 2 / 1;
+    margin: clamp(14px, 1.5vw, 26px) var(--gutter) 0;
+    max-width: 33ch;
+    font-weight: 500;
+    line-height: 1.32;
+    z-index: 1;
+  }
+  .actions {
+    grid-area: 4 / 1;
     display: flex;
-    align-items: flex-end;
-    color: var(--paper);
-    background:
-      radial-gradient(48% 52% at 70% 56%, rgba(212, 154, 42, 0.2), rgba(212, 154, 42, 0) 70%),
-      radial-gradient(120% 90% at 70% 100%, #1e3d34 0%, #142a22 55%, #0e1e18 100%);
-  }
-  :global(.stage) .hero-canvas {
-    display: block;
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    z-index: 0;
-    cursor: grab;
-    touch-action: pan-y;
-    opacity: 0;
-    transition: opacity 0.6s;
-  }
-  :global(.stage) .hero.is-live .hero-canvas {
-    opacity: 1;
-  }
-  :global(.stage) .hero-canvas:global(.is-dragging) {
-    cursor: grabbing;
-  }
-  :global(.stage) .hero-edge {
-    display: block;
-    position: absolute;
-    inset: 0;
-    z-index: 1;
-    background: var(--accent);
-    clip-path: polygon(0 0, 0 0, 0 0);
-    pointer-events: none;
-  }
-  :global(.stage) .hero-bg {
-    z-index: 1;
-    clip-path: polygon(0 0, 0 0, 0 0);
-    pointer-events: none;
-  }
-  :global(.stage) .hero-bg::before {
-    content: '';
-    position: absolute;
-    inset: 0 0 auto;
-    height: 30%;
-    z-index: 1;
-    background: linear-gradient(180deg, rgba(14, 30, 24, 0.55), rgba(14, 30, 24, 0));
-  }
-  :global(.stage) .hero-grid {
-    position: relative;
-    z-index: 2;
-    grid-template-columns: minmax(0, 1fr);
-    pointer-events: none;
-  }
-  :global(.stage) .hero-copy {
-    pointer-events: auto;
-    max-width: 38rem;
-  }
-  :global(.stage) .hero h1 {
-    color: var(--paper);
-  }
-  /* Hidden until the entrance runs; shown anyway after 3.5 s if scripts never load. */
-  :global(.stage) .hero-copy > * {
-    visibility: hidden;
-    animation: hero-safety 0s 3.5s forwards;
-  }
-  @keyframes hero-safety {
-    to {
-      visibility: visible;
-    }
-  }
-  :global(.stage) .hero .lead,
-  :global(.stage) .hero .hero-tags {
-    color: #d4ddd8;
-  }
-  :global(.stage) .hero .eyebrow {
-    color: #f0c46e;
-  }
-  :global(.stage) .hero .btn {
-    background: var(--paper);
-    border-color: var(--paper);
-    color: var(--ink);
-  }
-  :global(.stage) .hero .btn--ghost {
-    background: transparent;
-    color: var(--paper);
-  }
-  :global(.stage) .hero .btn--ghost:hover {
-    background: var(--paper);
-    color: var(--ink);
-  }
-  :global(.stage) .hero :global(.hero-line) {
-    white-space: nowrap;
-  }
-  :global(.stage) .hero-statement-wrap {
-    display: block;
-    position: absolute;
-    inset: auto 0 clamp(48px, 8vw, 110px);
-    z-index: 2;
-    pointer-events: none;
-  }
-  .hero-statement {
-    max-width: 14ch;
-    font-size: clamp(2.6rem, 7vw, 6rem);
-    font-weight: 800;
-    font-stretch: 115%;
-    line-height: 0.98;
-    letter-spacing: -0.015em;
-    color: var(--paper);
-    text-wrap: balance;
-    visibility: hidden;
-  }
-  :global(.stage) .hero-hint {
-    display: flex;
-    align-items: center;
+    flex-wrap: wrap;
     gap: 10px;
+    margin: 0 0 clamp(20px, 4svh, 44px) var(--gutter);
+    z-index: 1;
+  }
+  .count,
+  .tip {
+    display: none;
+  }
+
+  .after {
+    position: relative;
+    margin: 0;
+    height: min(100svh, 72vw);
+    min-height: 460px;
+    overflow: hidden;
+    color: var(--paper);
+    container-type: size;
+  }
+  .after figcaption {
     position: absolute;
-    z-index: 2;
-    right: var(--gutter);
-    bottom: clamp(40px, 6vw, 80px);
-    font-size: 0.85rem;
-    font-weight: 600;
-    color: #d4ddd8;
-    pointer-events: none;
-    transition: opacity 0.5s;
+    inset: clamp(20px, 3.4vw, 60px) var(--gutter) auto;
+    max-width: 12em;
   }
-  :global(.stage) .hero-hint svg {
-    color: var(--accent);
-    animation: hint-nudge 2.4s ease-in-out infinite;
-  }
-  :global(.stage) .hero-hint:global(.is-done) {
-    opacity: 0;
-  }
-  @keyframes hint-nudge {
-    0%,
-    100% {
-      transform: translateX(0);
-    }
-    50% {
-      transform: translateX(4px);
+
+  /* Wide, short windows leave little sky: the headline keeps it, the words move to solid ground. */
+  @media (min-aspect-ratio: 17/10) {
+    .intro {
+      grid-area: 3 / 1;
+      align-self: end;
+      justify-self: start;
+      margin: 0 0 12px;
+      padding: 0.7em 1.2em 0.8em var(--gutter);
+      max-width: none;
+      width: calc(var(--gutter) + 33.5ch + 1.2em);
+      background: var(--deep);
+      color: var(--paper);
     }
   }
-  :global(.stage) .dome-tip {
-    display: grid;
-    gap: 2px;
-    position: absolute;
-    left: 0;
-    top: 0;
-    z-index: 3;
-    padding: 10px 14px 11px;
-    border-radius: 10px;
-    background: var(--paper);
-    color: var(--ink);
-    box-shadow: 0 10px 30px rgba(8, 16, 12, 0.35);
-    pointer-events: none;
-    opacity: 0;
-    transition: opacity 0.15s;
-  }
-  :global(.stage) .dome-tip:global(.is-on) {
-    opacity: 1;
-  }
-  .dome-tip strong {
-    font-weight: 800;
-    font-stretch: 112%;
-    font-size: 1rem;
-  }
-  .dome-tip span {
-    font-size: 0.85rem;
-    color: var(--muted);
-  }
-  :global(.stage) .facts {
-    padding-top: clamp(48px, 6vw, 80px);
-  }
-  @media (max-width: 900px) {
-    :global(.stage) .hero {
-      padding-top: 36svh;
-      padding-bottom: 32px;
+
+  /* Phones: headline in the sky, dome in the middle, the words on solid ground below. */
+  @media (max-aspect-ratio: 4/5) {
+    .pin {
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-rows: auto 1fr auto auto;
     }
-    :global(.stage) .hero-copy {
-      gap: 16px;
+    .stage {
+      grid-area: 1 / 1 / 3 / -1;
     }
-    :global(.stage) .hero h1 {
-      font-size: clamp(2.1rem, 9.6vw, 2.8rem);
+    .hero img {
+      object-position: 50% min(0px, max(100cqh - 200cqw, 100cqh - 126cqw));
     }
-    :global(.stage) .hero .lead {
+    .big {
+      font-size: min(11.6vw, 7.6svh);
+    }
+    .cut {
+      display: block;
+    }
+    .intro {
+      grid-area: 3 / 1 / 4 / -1;
+      margin-top: 20px;
+      max-width: none;
+      color: var(--paper);
+      font-size: 1.125rem;
+      font-weight: 450;
+    }
+    .actions {
+      grid-area: 4 / 1 / 5 / -1;
+      margin: 18px var(--gutter) 22px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      --focus: var(--ochre);
+    }
+    .actions .btn {
+      justify-content: space-between;
+      padding-inline: 0.9rem 0.8rem;
+      gap: 0.4em;
       font-size: 1rem;
-      line-height: 1.5;
+      font-stretch: 96%;
+      white-space: nowrap;
+      --btn: var(--paper);
+      --btn-hover: #ffffff;
+      --btn-text: var(--ink);
     }
-    :global(.stage) .hero-tags {
-      display: none;
+    .actions .btn--light {
+      --btn: var(--ink-2);
+      --btn-hover: #386652;
+      --btn-text: var(--paper);
     }
-    :global(.stage) .hero-hint {
-      top: calc(var(--header-h) + 12px);
-      bottom: auto;
-      right: 50%;
-      transform: translateX(50%);
+    .after {
+      height: 150vw;
+    }
+  }
+  /* Phones on their side. */
+  @media (max-height: 500px) and (min-aspect-ratio: 4/5) {
+    .pin,
+    :global(.stage) .pin {
+      min-height: 320px;
+    }
+    .big {
+      font-size: min(5.4vw, 10.4svh);
+    }
+    .intro {
+      margin-bottom: 8px;
+      padding-block: 0.5em 0.55em;
+      font-size: 1rem;
+    }
+    .actions .btn {
+      min-height: 2.75rem;
+    }
+    .actions {
+      margin-bottom: 12px;
+    }
+  }
+
+  /* ---------- With the 3D stage ---------- */
+  :global(.stage) .hero {
+    height: 360svh;
+  }
+  /* Pinned a pixel past the edge: Firefox rounds pinned blocks down, and the ground would show as a hairline. */
+  :global(.stage) .pin {
+    position: sticky;
+    top: -1px;
+    height: calc(100svh + 1px);
+  }
+  :global(.stage) .title,
+  :global(.stage) .caption {
+    margin-top: calc(var(--header) + clamp(4px, 1vw, 20px));
+  }
+  :global(.stage) .after {
+    display: none;
+  }
+  :global(.stage) .caption {
+    display: block;
+  }
+  :global(.stage) .hero[data-step='3'] {
+    color: var(--paper);
+  }
+  .title,
+  .caption {
+    transition: color 0.8s;
+  }
+
+  /* Text is uncovered and covered along the slope of a triangle's side. */
+  :global(.stage) .cut {
+    --from: -0.2em;
+    --to: calc(100% + 1em);
+    clip-path: polygon(var(--from) -0.25em, var(--to) -0.25em, calc(var(--to) - 0.87em) 1.25em, calc(var(--from) - 0.87em) 1.25em);
+    transition: clip-path 0.9s var(--glide) calc(var(--i, 0) * 60ms);
+  }
+  :global(.stage) .hero:not([data-step='0']) .title .cut,
+  :global(.stage) .hero[data-step='2'] .caption[data-for='1'] .cut,
+  :global(.stage) .hero[data-step='3'] .caption:not([data-for='3']) .cut {
+    --from: calc(100% + 1em);
+    transition-delay: calc(var(--i, 0) * 30ms);
+  }
+  :global(.stage) .hero[data-step='0'] .caption .cut,
+  :global(.stage) .hero[data-step='1'] .caption:not([data-for='1']) .cut,
+  :global(.stage) .hero[data-step='2'] .caption[data-for='3'] .cut {
+    --to: -0.2em;
+  }
+  :global(.stage) .caption .cut {
+    transition-delay: calc(0.18s + var(--i) * 0.08s);
+  }
+  :global(.stage) .title .cut {
+    animation: uncover 0.95s cubic-bezier(0.35, 0.1, 0.1, 1) calc(var(--i) * 0.08s) backwards;
+  }
+  @keyframes uncover {
+    from {
+      clip-path: polygon(-0.2em -0.25em, -0.2em -0.25em, -1.07em 1.25em, -1.07em 1.25em);
+    }
+  }
+
+  :global(.stage) .intro,
+  :global(.stage) .actions,
+  :global(.stage) .count {
+    transition:
+      opacity 0.45s,
+      visibility 0.45s;
+  }
+  :global(.stage) .hero:not([data-step='0']) .intro,
+  :global(.stage) .hero:is([data-step='1'], [data-step='2']) .actions {
+    opacity: 0;
+    visibility: hidden;
+  }
+  /* The light is on: the buttons come back, in colours that read on a dark meadow. */
+  :global(.stage) .hero[data-step='3'] .actions {
+    --focus: var(--ochre);
+    transition-delay: 0.5s;
+  }
+  @media (min-aspect-ratio: 4/5) {
+    :global(.stage) .hero[data-step='3'] .actions .btn {
+      --btn: var(--paper);
+      --btn-hover: #ffffff;
+      --btn-text: var(--ink);
+    }
+    :global(.stage) .hero[data-step='3'] .actions .btn--light {
+      --btn: var(--ink-2);
+      --btn-hover: #386652;
+      --btn-text: var(--paper);
+    }
+  }
+  :global(.stage) .count {
+    grid-area: 3 / 1 / 5 / -1;
+    align-self: end;
+    justify-self: start;
+    display: grid;
+    gap: 0.9rem;
+    margin: 0 var(--gutter) clamp(16px, 3svh, 36px);
+    color: var(--deep);
+    z-index: 1;
+  }
+  .count .note {
+    justify-self: start;
+    padding: 0.45em 0.7em;
+    background: var(--deep);
+    color: var(--paper);
+    font-size: 1.0625rem;
+    font-weight: 600;
+  }
+  .count b {
+    margin-left: -0.055em; /* round figures line up with the text by eye */
+    font-size: clamp(5rem, 17svh, 13rem);
+    font-weight: 800;
+    font-stretch: 100%;
+    line-height: 0.8;
+    letter-spacing: -0.045em;
+    font-variant-numeric: tabular-nums;
+  }
+  :global(.stage) .hero[data-step='0'] .count,
+  :global(.stage) .hero[data-step='3'] .count {
+    opacity: 0;
+    visibility: hidden;
+  }
+  @media (max-aspect-ratio: 4/5) {
+    :global(.stage) .count {
+      grid-area: 3 / 1 / 5 / -1;
+      align-self: center;
+      margin-bottom: 0;
+      color: var(--paper);
+    }
+    .count .note {
+      padding: 0;
+    }
+    .count b {
+      font-size: clamp(4.5rem, 26vw, 9rem);
+    }
+  }
+  @media (hover: hover) {
+    :global(.stage) .tip {
+      display: block;
+      position: absolute;
+      left: 0;
+      top: 0;
+      z-index: 2;
+      padding: 0.35em 0.65em;
+      background: var(--white);
+      color: var(--ink);
+      white-space: nowrap;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.15s;
+    }
+    :global(.stage) .tip.is-on {
+      opacity: 1;
     }
   }
 </style>

@@ -1,6 +1,6 @@
 #!/bin/sh
 # Builds the site and publishes dist/ to the gh-pages branch (GitHub Pages).
-# Live at https://miguelmalungo.github.io/dome/ — the base path is set in astro.config.mjs.
+# This is the older copy at https://miguelmalungo.github.io/dome/. The main site is https://domehome.pt (Vercel).
 # Run: npm run deploy   (commit and push your changes to main first)
 set -e
 cd "$(dirname "$0")/.."
@@ -8,7 +8,7 @@ root=$(pwd)
 remote=$(git remote get-url origin)
 sha=$(git rev-parse --short HEAD)
 
-npm run build
+npm run build -- --site https://miguelmalungo.github.io --base /dome
 touch dist/.nojekyll # otherwise GitHub's Jekyll step drops the _astro/ folder
 
 tmp=$(mktemp -d)

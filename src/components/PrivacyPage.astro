@@ -1,0 +1,77 @@
+---
+import Base from '../layouts/Base.astro';
+import { business } from '../config';
+import { t, type Lang } from '../i18n/ui';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+const c = t(lang).privacy;
+const link = (s: string) => s.replace('{email}', `<a href="mailto:${business.email}">${business.email}</a>`);
+---
+
+<Base lang={lang} page="privacy" title={`${c.title} | D’OME`} description={c.description}>
+  <article class="wrap policy">
+    <header>
+      <h1>{c.title}</h1>
+      <p class="lead">{c.intro}</p>
+    </header>
+    {
+      c.sections.map((s) => (
+        <section>
+          <h2>{s.title}</h2>
+          <div>
+            {s.text.map((p) => (
+              <p set:html={link(p)} />
+            ))}
+          </div>
+        </section>
+      ))
+    }
+  </article>
+</Base>
+
+<style>
+  .policy {
+    padding-block: clamp(48px, 7vw, 112px) var(--section);
+    color: var(--ink);
+  }
+  header {
+    display: grid;
+    gap: 1.4rem;
+    margin-bottom: clamp(48px, 6vw, 96px);
+  }
+  h1 {
+    font-size: var(--step-4);
+    max-width: 12ch;
+  }
+  .lead {
+    color: var(--text);
+    max-width: 44ch;
+  }
+  section {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    gap: 1rem clamp(24px, 4vw, 72px);
+    padding-block: clamp(24px, 2.6vw, 40px);
+    border-top: 1px solid var(--line);
+  }
+  h2 {
+    font-size: clamp(1.375rem, 1.1rem + 0.8vw, 1.875rem);
+    font-stretch: 112%;
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+  }
+  section div {
+    display: grid;
+    gap: 1rem;
+    max-width: 62ch;
+    color: var(--text);
+  }
+  @media (max-width: 760px) {
+    section {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>
