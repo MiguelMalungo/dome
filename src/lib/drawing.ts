@@ -1,4 +1,5 @@
 // Line drawings of the dome made at build time from the same geometry as the 3D (no three.js).
+import { models } from '../config';
 import { domeFaces, inPentagon, type FaceType, type Vec3 } from './dome/geometry';
 import { GAP, MEMBER } from './dome/pieces';
 
@@ -96,3 +97,33 @@ export const bolts = (f: Facet, scale: number) => {
   const between = (p: [number, number][], i: number, t: number) => [0, 1].map((k) => +((p[i][k] + (p[(i + 1) % 3][k] - p[i][k]) * t) * scale).toFixed(1)).join(' ');
   return [0, 1, 2].flatMap((i) => [0.27, 0.73].map((t) => `M${between(on, i, t)}L${between(off, i, t)}`)).join('');
 };
+
+/** Where the dome meets the ground, seen from above: a polygon in sphere radii, once round. */
+export const rim = (() => {
+  const pts = new Map<string, [number, number]>();
+  for (const f of facets('top')) if (f.ring === 1) for (const [x, y] of f.points) if (Math.hypot(x, y) > 0.975 && Math.hypot(x, y) < 0.99) pts.set(`${x.toFixed(3)},${y.toFixed(3)}`, [x, y]);
+  return [...pts.values()].sort((a, b) => Math.atan2(a[1], a[0]) - Math.atan2(b[1], b[0]));
+})();
+/** How wide the door is, in metres. */
+export const DOORWAY = 0.9;
+/** The outside wall in plan, open where the door is, and how far the door sits from the middle. In metres; the door is at the bottom. */
+export function wall(radius: number) {
+  const pts = rim.map(([x, y]) => [x * radius, y * radius]);
+  const at = (x: number) => {
+    for (let i = 0; i < pts.length; i++) {
+      const [a, b] = [pts[i], pts[(i + 1) % pts.length]];
+      if (a[1] > 0 && b[1] > 0 && (a[0] - x) * (b[0] - x) <= 0) return a[1] + ((x - a[0]) / (b[0] - a[0])) * (b[1] - a[1]);
+    }
+    return radius;
+  };
+  const from = (p: number[]) => (Math.PI / 2 - Math.atan2(p[1], p[0]) + 2 * Math.PI) % (2 * Math.PI); // right of the door first, once round
+  const rest = pts.filter(([x, y]) => y < 0 || Math.abs(x) > DOORWAY / 2).sort((a, b) => from(a) - from(b));
+  const y = at(-DOORWAY / 2);
+  return { wall: `M${[[DOORWAY / 2, at(DOORWAY / 2)], ...rest, [-DOORWAY / 2, y]].map((p) => p.map((v) => v.toFixed(3)).join(' ')).join('L')}`, y };
+}
+
+/** A panel A of the D’OME 6, upright on its short side, in metres. */
+export const PANEL_A = (() => {
+  const [side, base] = models.find((m) => m.id === '6')!.a;
+  return { base, height: Math.sqrt(side ** 2 - (base / 2) ** 2) };
+})();

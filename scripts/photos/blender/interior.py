@@ -503,7 +503,7 @@ def evening(pieces):
     S.deck()
     d = S.Dome(pieces)
     d.frames()
-    S.skin(d, 'osb')
+    S.skin(d, 'osb', shut=(2,))   # the next window, seen edge on, would read as a loose board against the sky
     room(tree=False)              # it would stand right in front of the lamp
     S.living(True, alone=False)
     in_room = Matrix.Rotation(A, 4, 'Z')

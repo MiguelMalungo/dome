@@ -2,7 +2,7 @@
 // Three models on one sheet: elevation, data and an example plan, everything to the same scale.
 import { models } from '../config';
 import { t, type Lang } from '../i18n/ui';
-import { facets, path } from '../lib/drawing';
+import { DOORWAY as DOOR, facets, path, rim, wall as outside } from '../lib/drawing';
 import { sphereRadius } from '../lib/dome/geometry';
 import { PERSON } from '../lib/dome/person';
 import { plans } from '../lib/plans';
@@ -19,27 +19,6 @@ const ROOM = 1.2; // metres to the right of a dome: the person, then air before 
 const LAST = 0.6; // only the person: the last model ends where the page does
 const WALL = 18; // drawing units
 const front = facets('front');
-const rim = (() => {
-  const pts = new Map<string, [number, number]>();
-  for (const f of facets('top')) if (f.ring === 1) for (const [x, y] of f.points) if (Math.hypot(x, y) > 0.975 && Math.hypot(x, y) < 0.99) pts.set(`${x.toFixed(3)},${y.toFixed(3)}`, [x, y]);
-  return [...pts.values()].sort((a, b) => Math.atan2(a[1], a[0]) - Math.atan2(b[1], b[0]));
-})();
-/** The outside wall, open where the door is, and how far the door sits from the middle. In metres; the door is at the bottom. */
-const DOOR = 0.9;
-const outside = (radius: number) => {
-  const pts = rim.map(([x, y]) => [x * radius, y * radius]);
-  const at = (x: number) => {
-    for (let i = 0; i < pts.length; i++) {
-      const [a, b] = [pts[i], pts[(i + 1) % pts.length]];
-      if (a[1] > 0 && b[1] > 0 && (a[0] - x) * (b[0] - x) <= 0) return a[1] + ((x - a[0]) / (b[0] - a[0])) * (b[1] - a[1]);
-    }
-    return radius;
-  };
-  const from = (p: number[]) => (Math.PI / 2 - Math.atan2(p[1], p[0]) + 2 * Math.PI) % (2 * Math.PI); // right of the door first, once round
-  const rest = pts.filter(([x, y]) => y < 0 || Math.abs(x) > DOOR / 2).sort((a, b) => from(a) - from(b));
-  const y = at(-DOOR / 2);
-  return { wall: `M${[[DOOR / 2, at(DOOR / 2)], ...rest, [-DOOR / 2, y]].map((p) => p.map((v) => v.toFixed(3)).join(' ')).join('L')}`, y };
-};
 const ring = (scale: number) => `M${rim.map((p) => p.map((v) => (v * scale).toFixed(1)).join(' ')).join('L')}Z`;
 const person = PERSON.body.map(([x, y]) => `${(x * M).toFixed(1)},${(-y * M).toFixed(1)}`).join(' ');
 /** Both drawings start exactly at the dome's left edge, so that dome, name, figures and plan share one line. */
@@ -178,22 +157,22 @@ const widths = models.map((m, i) => m.diameter + (i === models.length - 1 ? LAST
     vector-effect: non-scaling-stroke;
   }
   .A.t0 {
-    fill: #c49a69;
+    fill: var(--frame-a0);
   }
   .A.t1 {
-    fill: #dcb688;
+    fill: var(--frame-a1);
   }
   .A.t2 {
-    fill: #efd4ab;
+    fill: var(--frame-a2);
   }
   .B.t0 {
-    fill: #b87f1b;
+    fill: var(--frame-b0);
   }
   .B.t1 {
     fill: var(--ochre);
   }
   .B.t2 {
-    fill: #ebbd5e;
+    fill: var(--frame-b2);
   }
   .person {
     fill: var(--ink);

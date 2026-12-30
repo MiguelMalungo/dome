@@ -18,7 +18,7 @@ All in `src/assets/plates/`, each as AVIF and WebP in two widths.
 | `cover-osb`, `-cork`, `-fabric`, `-glass`, `-panes`, `-frame` | The dome in each skin; `panes` is all windows, `frame` none | Covers, by day |
 | the same with `-night` | The same at dusk (not `frame`) | Covers, “Noite” |
 | `inside` | The room, furnished after the D’OME 6 example plan (its bed and bathroom are left out of the picture) | After the models |
-| `evening` | The same room seen from outside at dusk, through the pentagon of windows | Footer |
+| `evening` | The same room seen from outside at dusk, through the pentagon of windows. The next pentagon to the right stays closed (`shut` in `scene.py`): edge on, its frame looked like a loose board | Footer |
 | `joint` | Six triangles of the structure meeting at one point | How it works, beside the parts |
 | `still-osb`, `-cork`, `-fabric`, `-glass` | The covers section, photographed | Covers without 3D |
 | `manual-1` … `manual-4` | The four assembly steps, photographed | How it works, without 3D |

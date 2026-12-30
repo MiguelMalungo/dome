@@ -7,7 +7,7 @@
 import { t, type Lang } from '../i18n/ui';
 import { sphereRadius } from '../lib/dome/geometry';
 import { PERSON } from '../lib/dome/person';
-import { bolts, facets, frame, path, type Facet } from '../lib/drawing';
+import { bolts, facets, frame, PANEL_A, path, type Facet } from '../lib/drawing';
 import { typeset } from '../lib/typeset';
 
 interface Props {
@@ -37,8 +37,8 @@ const open = front.filter((f) => middle(f) < -0.02);
 const last = front.find((f) => f.ring === 1 && f.type === 'A' && f.points.filter(([, y]) => y > -0.1).length === 2 && middle(f) > 0.4 && middle(f) < 0.65)!;
 const clad = front.filter((f) => !open.includes(f) && f !== last);
 const far = facets('back', TURN).filter((f) => middle(f) < 0.08);
-/** Its true shape (A: 1.26, 1.26 and 1.23 m), standing on the grass by the person. */
-const PANEL = { base: 1.23 * M, height: Math.sqrt(1.26 ** 2 - 0.615 ** 2) * M };
+/** Its true shape, upright on the grass under the hand of whoever brings it. */
+const PANEL = { base: PANEL_A.base * M, height: PANEL_A.height * M };
 
 const screws = [-5, -3, -1, 1, 3, 5].map((k) => AXIS + (k * (AXIS - COLUMN)) / 3);
 
@@ -76,7 +76,7 @@ const SPOTS: Record<string, { x: number; y: number; detail: [number, number, num
 };
 const cqw = (v: number) => `${((v / W) * 100).toFixed(3)}cqw`;
 const above = ['tree', 'joint', 'panel'];
-const person = PERSON.body.map(([x, y]) => `${n(x * M)},${n(-y * M)}`).join(' ');
+const person = PERSON.holding.map(([x, y]) => `${n(x * M)},${n(-y * M)}`).join(' ');
 ---
 
 <div class="cutaway">
@@ -102,18 +102,19 @@ const person = PERSON.body.map(([x, y]) => `${n(x * M)},${n(-y * M)}`).join(' ')
       <path class="deck" d={`M${n(AXIS - DECK)} ${n(FLOOR)}H${n(AXIS + DECK)}V${n(FLOOR + 0.16 * M)}H${n(AXIS - DECK)}z`}></path>
       <g transform={`translate(${AXIS} ${n(FLOOR)})`}>
         {far.map((f) => <path class="far" d={frame(f, R)} />)}
-        <path class="inside" d={path(last, R)}></path>
-        {[...open, last].map((f) => <path class={`t${f === last ? 2 : f.tone}`} d={frame(f, R)} />)}
+        {open.map((f) => <path class={`t${f.tone}`} d={frame(f, R)} />)}
         <path class="bolts" d={open.filter((f) => f.facing > 0.55).map((f) => bolts(f, R)).join('')}></path>
         {clad.map((f) => <path class={`t${f.tone}`} d={path(f, R)} />)}
+        <path class="gap" d={path(last, R)}></path>
+        <path class="awaits" d={frame(last, R)}></path>
       </g>
       <g id="helper" class="helper" transform={`translate(1222 ${n(G)})`}>
+        <path class="next" d={`M${n(PERSON.hand.x * M)} ${n(-PANEL.height)}l${n(PANEL.base / 2)} ${n(PANEL.height)}h${n(-PANEL.base)}z`}></path>
         <circle cy={n(-PERSON.head.y * M)} r={n(PERSON.head.r * M)}></circle>
         <polygon points={person}></polygon>
-        <path class="next" d={`M${n(0.43 * M)} ${n(-PANEL.height)}l${n(PANEL.base / 2)} ${n(PANEL.height)}h${n(-PANEL.base)}z`}></path>
       </g>
     </g>
-    <use class="closer" href="#helper" x="-180"></use>
+    <use class="closer" href="#helper" x="-140"></use>
   </svg>
 
   <ul class="points" role="list">
@@ -186,8 +187,13 @@ const person = PERSON.body.map(([x, y]) => `${n(x * M)},${n(-y * M)}`).join(' ')
     fill: #8a6d27;
     fill-rule: evenodd;
   }
-  .inside {
+  /* The one opening left, and the panel that goes there, in the same white. */
+  .gap {
     fill: #0c1a15;
+  }
+  .awaits {
+    fill: var(--white);
+    fill-rule: evenodd;
   }
   .soil {
     fill: var(--soil);
@@ -197,8 +203,7 @@ const person = PERSON.body.map(([x, y]) => `${n(x * M)},${n(-y * M)}`).join(' ')
   .helper {
     fill: var(--deep);
   }
-  .deck,
-  .helper {
+  .deck {
     stroke: var(--ochre);
     stroke-width: 1.4;
   }
@@ -222,6 +227,9 @@ const person = PERSON.body.map(([x, y]) => `${n(x * M)},${n(-y * M)}`).join(' ')
   }
   .next {
     fill: var(--white);
+  }
+  .helper {
+    visibility: var(--helper, visible);
   }
   .closer {
     display: none;
@@ -340,13 +348,15 @@ const person = PERSON.body.map(([x, y]) => `${n(x * M)},${n(-y * M)}`).join(' ')
     .points {
       grid-template-columns: minmax(0, 1fr);
     }
-    /* Closer to the house, from edge to edge; the person, now off the page, comes closer too. */
+    /* Closer to the house, from edge to edge, and the person comes closer too. Their own detail below stays as it is. */
     .land {
+      --helper: hidden;
       width: 152%;
       max-width: none;
-      margin-left: -26%;
+      margin-left: -33%;
     }
     .closer {
+      --helper: visible;
       display: inline;
     }
   }

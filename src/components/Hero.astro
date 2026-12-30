@@ -351,6 +351,16 @@ const wideSizes = 'max(100vw, 145vh)';
     transition-delay: 0.5s;
   }
   @media (min-aspect-ratio: 4/5) {
+    /* An ochre button would vanish in the golden grass: by day the two trade colours instead. */
+    .hero:not([data-step='3']) .actions .btn {
+      --btn-flood: var(--white);
+      --btn-over: var(--ink);
+      --btn-over-mark: var(--ochre);
+    }
+    .hero:not([data-step='3']) .actions .btn--light {
+      --btn-flood: var(--ink);
+      --btn-over: var(--paper);
+    }
     :global(.stage) .hero[data-step='3'] .actions .btn {
       --btn: var(--paper);
       --btn-text: var(--ink);

@@ -198,8 +198,8 @@ const dome = facets('front');
     section.querySelector<HTMLElement>('[data-design]')!.hidden = !!text;
   };
   document.addEventListener('dome:choice', (e) => {
-    const { cover, skin, windows, text } = (e as CustomEvent<{ cover: string; skin: string; windows: number[]; text: string }>).detail;
-    setChoice(text, { cover: skin, windows });
+    const { cover, windows, text } = (e as CustomEvent<{ cover: string; windows: number[]; text: string }>).detail;
+    setChoice(text, { cover, windows });
     choose('cover', cover);
   });
   choice.querySelector('[data-choice-clear]')!.addEventListener('click', () => {
@@ -207,8 +207,16 @@ const dome = facets('front');
     choose('cover', '');
     form.querySelector<HTMLInputElement>('input[name="cover"]:checked')!.focus({ preventScroll: true });
   });
-  // Picking another cover by hand replaces the assembled one.
-  form.querySelectorAll('input[name="cover"]').forEach((i) => i.addEventListener('change', () => setChoice('')));
+  // Another cover, picked here, keeps those windows. All glass, or a combination, has none of its own.
+  const covers = [...form.querySelectorAll<HTMLInputElement>('input[name="cover"]')];
+  const nameOf = (id: string) => covers.find((i) => i.value === id)!.nextElementSibling!.textContent!.trim();
+  const opaque = (id = '') => !['', 'glass', 'mixed'].includes(id);
+  covers.forEach((i) =>
+    i.addEventListener('change', () => {
+      if (made && opaque(made.cover) && opaque(i.value)) setChoice(config.value.replace(nameOf(made.cover!), nameOf(i.value)), { ...made, cover: i.value });
+      else setChoice('');
+    }),
+  );
   // Without the live photo, the button still carries the chosen cover.
   document.querySelector('[data-use]')?.addEventListener('click', () => {
     const skin = document.querySelector<HTMLInputElement>('input[name="skin"]:checked');

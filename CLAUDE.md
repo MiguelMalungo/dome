@@ -24,12 +24,12 @@ Marketing site for **D’OME**, a business selling wooden geodesic dome kits (DI
 ## Structure
 
 - `DESIGN.md`: the idea behind the site, the palette, type and motion rules. Read it before changing how something looks or moves.
-- `src/components/HomePage.astro`: the one-page home, sections in order: Hero, Facts, HowItWorks, Models, Inside, Covers, Sustainability (with Cutaway, the drawing its notes point at), Services, Faq, QuoteForm (with YourDome, the drawing of the dome being asked for, also on the thank-you page). Other pages: privacy, thanks, 404.
+- `src/components/HomePage.astro`: the one-page home, sections in order: Hero, Facts, HowItWorks, Models, Inside, Covers, Sustainability (with Cutaway, the drawing its notes point at), Services, Faq (with AnswerDrawing, one drawing per answer, chosen by the item’s `id` in `ui.ts`), QuoteForm (with YourDome, the drawing of the dome being asked for, also on the thank-you page). Other pages: privacy, thanks, 404.
 - Section anchors are Portuguese in both languages: `#como-funciona #modelos #revestimentos #sustentabilidade #construimos #perguntas #orcamento`. The manual's four pages are `#passo-1` … `#passo-4`.
 - `src/config.ts`: contact details (empty = hidden) and model specs.
 - `src/components/Logo.astro`: the D’OME wordmark as inline SVG (`lattice` | `solid`), coloured by `currentColor`.
 - `src/assets/plates/` + `src/lib/plates.ts`: the photos. They are Blender renders of the site's own dome, made and exported by `scripts/photos/` (how: `docs/images.md`). Don't swap one for another picture: the live 3D lines up with them pixel for pixel.
-- `src/lib/drawing.ts`: dome elevations and plans as SVG (cladding, timber frames, bolts, outline), drawn at build time from the same geometry. `src/lib/plans.ts`: the example floor plans, in metres.
+- `src/lib/drawing.ts`: dome elevations and plans as SVG (cladding, timber frames, bolts, outline, the wall in plan), drawn at build time from the same geometry. `src/lib/plans.ts`: the example floor plans, in metres. `src/lib/dome/person.ts`: the one 1.75 m person in every drawing. Their colours are tokens in `global.css` (`--frame-…`, `--osb-…`, `--cork-…`, `--fabric-…`, `--glass-…`).
 - `src/assets/photos/`, `src/illustrations/*.svg` and `scripts/photos/higgsfield.mjs` are only used by the promo video. The drawings come from `python3 scripts/illustrations/render.py`; don't hand-edit them.
 - `brand/`: logo files (SVG + PNG) for use outside the site.
 - 3D + motion (progressive enhancement): `Base.astro` adds `html.stage` only with WebGL 2 on a real GPU, no reduced motion and no data saver; without it every section has its own still pictures, and the page is complete. If the 3D fails later, `src/scripts/home.ts` removes the class.

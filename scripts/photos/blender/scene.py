@@ -425,12 +425,13 @@ PENTAGONS = [(-22.3 + 72 * k) for k in range(5)]
 DOOR_AZIMUTH = math.radians(13.7)
 
 
-def windows(d):
-    """Triangles around the five-sided vertices at 0.63 R."""
+def windows(d, shut=()):
+    """Triangles around the five-sided vertices at 0.63 R. `shut`: which of the five stay closed, by number."""
+    open_ = [a for k, a in enumerate(PENTAGONS) if k not in shut]
     glass = set()
     for p in d.pieces:
         for c in p['corners']:
-            if abs(c[1] - 0.63) < 0.02 and any(abs((math.degrees(math.atan2(c[0], c[2])) - a + 180) % 360 - 180) < 2 for a in PENTAGONS):
+            if abs(c[1] - 0.63) < 0.02 and any(abs((math.degrees(math.atan2(c[0], c[2])) - a + 180) % 360 - 180) < 2 for a in open_):
                 glass.add(p['index'])
     return glass
 
@@ -514,11 +515,11 @@ def house_mats():
     return g
 
 
-def skin(d, cover, solid_only=False, camera=None, porch=True):
+def skin(d, cover, solid_only=False, camera=None, porch=True, shut=()):
     """Cover the frames: 'osb' (shingles outside), 'cork', 'fabric', 'glass', or 'panes'
-    (glass towards the camera, lined OSB behind: what one window looks into)."""
+    (glass towards the camera, lined OSB behind: what one window looks into). `shut`: see windows()."""
     m = house_mats()
-    glass = set(range(105)) if cover == 'glass' else set() if solid_only or cover == 'fabric' else windows(d)
+    glass = set(range(105)) if cover == 'glass' else set() if solid_only or cover == 'fabric' else windows(d, shut)
     if cover == 'panes':
         glass = {p['index'] for p in d.pieces if p['N'].dot(camera.location - p['C']) > 0}
     solid = lambda p: p['index'] not in glass

@@ -1,0 +1,551 @@
+---
+// One drawing for each answer in “Perguntas”, flat like the others and made from the same geometry. Domes and people are
+// to scale in each; the tools and the layers of a wall are close-ups. The answer says it all in words, so these are silent.
+import { DOORWAY, facets, frame, PANEL_A, path, wall, type Facet } from '../lib/drawing';
+import { sphereRadius } from '../lib/dome/geometry';
+import { PERSON } from '../lib/dome/person';
+import { plans } from '../lib/plans';
+
+interface Props {
+  id: string;
+}
+const { id } = Astro.props;
+
+const W = 640;
+/** How high each one is, above the ground at 0. Faq.astro leaves room for the highest. */
+const HEIGHTS: Record<string, number> = { cost: 292, licence: 372, time: 260, tools: 320, comfort: 272, openings: 330, delivery: 266 };
+const H = HEIGHTS[id];
+const n = (v: number) => +v.toFixed(1);
+const front = facets('front');
+/** All facets of one tone in one path. */
+const tones = (list: Facet[], draw: (f: Facet) => string) => [0, 1, 2].map((tone) => ({ tone, d: list.filter((f) => f.tone === tone).map(draw).join('') })).filter(({ d }) => d);
+const figure = (m: number) => ({ points: PERSON.body.map(([x, y]) => `${n(x * m)},${n(-y * m)}`).join(' '), cy: n(-PERSON.head.y * m), r: n(PERSON.head.r * m) });
+/** Always the same “chance”. */
+const chance = (seed: number) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+
+// How much: three sizes, three covers.
+const COST = 60; // units per metre
+const family = [
+  { cover: 'cork', d: 8, x: 392 },
+  { cover: 'osb', d: 6, x: 226 },
+  { cover: 'fabric', d: 4, x: 126 },
+].map((m) => ({ ...m, R: sphereRadius(m.d) * COST }));
+
+// Permission: a sheet with the elevation and the plan of the D’OME 6.
+const SHEET = 40;
+const sheetR = sphereRadius(6) * SHEET;
+const { wall: outside, y: sill } = wall(sphereRadius(6));
+
+// How long: the frame is up, the cover goes on ring by ring, and many hands help.
+const BUILD = 71;
+const buildR = sphereRadius(6) * BUILD;
+const done = (f: Facet) => f.ring < 3 || (f.ring === 3 && f.centre[0] < 0.1);
+const crew = [
+  { x: 46, skin: 'osb' },
+  { x: 146, skin: 'osb' },
+  { x: 330, skin: 'glass' },
+];
+
+// Is it warm: one triangle of the wall, from the room to the weather.
+const TRI = { w: 300, h: (300 * PANEL_A.height) / PANEL_A.base };
+const STEP = (W - 4 - TRI.w) / 4;
+/** Whether something from x0 to x1 shows at the height y. The layer in front leaves only a strip of the one behind. */
+const shows = (x0: number, x1: number, y: number, strip = TRI.w) => {
+  const edge = ((-y / TRI.h) * TRI.w) / 2;
+  return x1 > edge && x0 < Math.min(TRI.w - edge, edge + strip);
+};
+const tri = (inset = 0) => {
+  const [w, h] = [TRI.w, TRI.h];
+  const s = Math.hypot(w / 2, h);
+  const r = (w * h) / (w + 2 * s); // the inscribed circle
+  const k = 1 - inset / r;
+  const at = ([x, y]: number[]) => [w / 2 + (x - w / 2) * k, -r + (y + r) * k];
+  return [[0, 0], [w / 2, -h], [w, 0]].map(at);
+};
+const pts = (list: number[][]) => list.map((p) => p.map(n).join(' ')).join('L');
+const [outer, inner] = [tri(), tri(34)];
+const beams = [0, 1, 2].map((i) => `M${pts([outer[i], outer[(i + 1) % 3], inner[(i + 1) % 3], inner[i]])}Z`);
+const flakes = (() => {
+  const next = chance(7);
+  return [0, 1].map(() =>
+    [...Array(90)]
+      .map(() => {
+        const [x, y, a, l] = [next() * TRI.w, -next() * TRI.h, next() * Math.PI, 9 + next() * 15];
+        const [u, v] = [Math.cos(a), Math.sin(a)];
+        return shows(x - 24, x + 24, y, STEP) ? `M${n(x)} ${n(y)}l${n(u * l)} ${n(v * l)}l${n(-v * 4)} ${n(u * 4)}l${n(-u * l)} ${n(-v * l)}z` : '';
+      })
+      .join(''),
+  );
+})();
+const fibres = (() => {
+  const next = chance(11);
+  return [...Array(170)]
+    .map(() => {
+      const [x, y, u, v] = [next() * TRI.w, -next() * TRI.h, (next() - 0.5) * 16, (next() - 0.5) * 9];
+      return shows(x - 8, x + 8, y, STEP) ? `M${n(x)} ${n(y)}l${n(u)} ${n(v)}` : '';
+    })
+    .join('');
+})();
+const shingles = (() => {
+  const next = chance(23);
+  const rows = ['', '', '', ''];
+  for (let y = 0; y < TRI.h; y += 27)
+    for (let x = -next() * 20; x < TRI.w; ) {
+      const [w, tone, h] = [15 + next() * 20, Math.floor(next() * 4), 25 + next() * 5];
+      if (shows(x, x + w, -y)) rows[tone] += `M${n(x)} ${n(-y - 27)}h${n(w)}v${n(h)}h${n(-w)}z`;
+      x += w;
+    }
+  return rows;
+})();
+
+// Windows, doors, two covers in one dome.
+const OWN = 68;
+const ownR = sphereRadius(8) * OWN;
+
+// Delivery: frames on a lorry.
+const LOAD = 74;
+const piece = { w: PANEL_A.base * LOAD, h: PANEL_A.height * LOAD };
+const load = [0, 1].flatMap((row) =>
+  [...Array(8)].map((_, i) => {
+    const up = (i + row) % 2 === 0;
+    const [x, y] = [20 + (i * piece.w) / 2, -94 - row * piece.h];
+    const corners = up ? [[x, y], [x + piece.w / 2, y - piece.h], [x + piece.w, y]] : [[x, y - piece.h], [x + piece.w, y - piece.h], [x + piece.w / 2, y]];
+    const c = [x + piece.w / 2, up ? y - piece.h * 0.36 : y - piece.h * 0.64];
+    const drawn = (k: number) => corners.map(([a, b]) => [c[0] + (a - c[0]) * k, c[1] + (b - c[1]) * k]);
+    return { hole: `M${pts(drawn(0.72))}Z`, frame: `M${pts(corners)}ZM${pts(drawn(0.72))}Z`, deep: `M${pts(drawn(0.58))}Z`, tone: up ? 2 : 1, type: (i + row) % 5 === 2 ? 'B' : 'A' };
+  }),
+);
+const body = figure(id === 'time' ? BUILD : id === 'openings' ? OWN : COST);
+---
+
+<svg class={`answer ${id}`} viewBox={`0 ${-H} ${W} ${H + 3}`} aria-hidden="true">
+  {
+    id === 'cost' && (
+      <>
+        {family.map(({ cover, x, R }) => (
+          <g class={cover} transform={`translate(${x} 0)`}>
+            {tones(front, (f) => path(f, R)).map(({ tone, d }) => (
+              <path class={`t${tone}`} d={d} />
+            ))}
+          </g>
+        ))}
+        <g class="person" transform="translate(300 0)">
+          <circle cy={body.cy} r={body.r} />
+          <polygon points={body.points} />
+        </g>
+      </>
+    )
+  }
+  {
+    id === 'licence' && (
+      <>
+        <path class="page" d={`M8 -2V${-H + 4}H594L632 ${-H + 42}V-2z`} />
+        <path class="fold" d={`M594 ${-H + 4}V${-H + 42}H632z`} />
+        <g transform="translate(168 -118)">
+          <path class="line" d={front.map((f) => path(f, sheetR)).join('')} />
+          <path class="line" d={`M${-sheetR - 14} 0H${sheetR + 14}`} />
+          <path class="line" d={`M${-3 * SHEET} 18v12m0 -6H${3 * SHEET}m0 -6v12`} />
+        </g>
+        <g transform="translate(466 -224)">
+          <g transform={`scale(${SHEET})`}>
+            <path class="wall" d={outside} />
+            <path class="line" d={`M${-DOORWAY / 2} ${sill}v${DOORWAY}A${DOORWAY} ${DOORWAY} 0 0 0 ${DOORWAY / 2} ${sill}`} />
+            {plans['6'].shapes.map((s) =>
+              s.k === 'rect' ? (
+                <rect class="line" x={s.x} y={s.y} width={s.w} height={s.h} rx={s.r} transform={s.turn ? `rotate(${s.turn} ${s.x + s.w / 2} ${s.y + s.h / 2})` : undefined} />
+              ) : s.k === 'round' ? (
+                <circle class="line" cx={s.x} cy={s.y} r={s.r} />
+              ) : (
+                <path class="line" d={s.d} />
+              ),
+            )}
+            <path class="wall" d={plans['6'].walls} />
+          </g>
+        </g>
+        <path class="line" d="M8 -60H632M330 -60V-2M330 -31H560M560 -60V-2" />
+        <path class="ochre" d="M578 -45h36l-18 30z" />
+      </>
+    )
+  }
+  {
+    id === 'time' && (
+      <>
+        <g transform={`translate(${n(W - buildR - 2)} 0)`}>
+          <path class="far" d={facets('back').filter((f) => f.ring > 2).map((f) => frame(f, buildR)).join('')} />
+          <g class="wood">
+            {tones(front.filter((f) => !done(f)), (f) => frame(f, buildR)).map(({ tone, d }) => (
+              <path class={`t${tone}`} d={d} />
+            ))}
+          </g>
+          <g class="osb">
+            {tones(front.filter(done), (f) => path(f, buildR)).map(({ tone, d }) => (
+              <path class={`t${tone}`} d={d} />
+            ))}
+          </g>
+        </g>
+        {crew.map(({ x, skin }) => (
+          <g transform={`translate(${x} 0)`}>
+            <g class="person">
+              <circle cy={body.cy} r={body.r} />
+              <polygon points={body.points} />
+            </g>
+            <g class={skin}>
+              <path class="t2" d={`M${n((-PANEL_A.base / 2) * BUILD)} ${n(-1.42 * BUILD)}h${n(PANEL_A.base * BUILD)}l${n((-PANEL_A.base / 2) * BUILD)} ${n(PANEL_A.height * BUILD)}z`} />
+            </g>
+            <path class="ink" d={[-0.3, 0.3].map((at) => `M${n((at - 0.045) * BUILD)} ${n(-1.44 * BUILD)}h${n(0.09 * BUILD)}v${n(0.09 * BUILD)}h${n(-0.09 * BUILD)}z`).join('')} />
+          </g>
+        ))}
+      </>
+    )
+  }
+  {
+    id === 'tools' && (
+      <>
+        <g class="drill" transform="translate(20 0) scale(1.24)">
+          <path class="ink" d="M0 -96V-118L16 -132H104L112 -124V-92L104 -84H66L58 -30H14L26 -84H10z" />
+          <path class="ochre" d="M112 -127h12v38h-12zM-6 0V-12L2 -30H76L84 -12V0zM66 -80l11 3l-8 22h-7z" />
+          <path class="steel" d="M124 -122l24 7v14l-24 7zM148 -111h34v6h-34z" />
+        </g>
+        <g transform="translate(262 0)">
+          <path class="rail" d="M4 0L58 -196M132 0L78 -196" />
+          <path class="rail thin" d="M26 -80H110" />
+          <path class="ochre" d={[1, 2, 3, 4].map((k) => `M${n(4 + (54 * k) / 5 - 5)} ${n((-196 * k) / 5 - 4)}h30v8h-30z`).join('')} />
+          <path class="ink" d="M42 -206h52v10h-52z" />
+          <g class="helmet" transform="translate(68 -212)">
+            {tones(front, (f) => path(f, 40)).map(({ tone, d }) => (
+              <path class={`t${tone}`} d={d} />
+            ))}
+            <path class="t1" d="M-52 6L-44 -3H44L52 6z" />
+          </g>
+        </g>
+        <g transform="translate(442 0)">
+          <path class="brace" d="M34 -20L178 -196M178 -20L34 -196" />
+          <path class="rail" d="M6 -16V-316M34 -16V-316M178 -16V-316" />
+          <path class="rail thin" d={`${[1, 2, 3, 4, 5, 6].map((k) => `M6 ${-12 - k * 30}H34`).join('')}M6 -268H178M6 -314H178`} />
+          <path class="plank" d="M-4 -212H188V-198H-4z" />
+          <circle class="ink" cx="20" cy="-10" r="10" />
+          <circle class="ink" cx="178" cy="-10" r="10" />
+          <path class="ochre" d="M44 -230H168V-212H44z" />
+          <path class="vial" d="M94 -227h24v12h-24z" />
+          <path class="line" d="M101 -227v12M111 -227v12" />
+        </g>
+      </>
+    )
+  }
+  {
+    id === 'comfort' && (
+      <>
+        <clipPath id="answer-tri">
+          <path d={`M${pts(outer)}Z`} />
+        </clipPath>
+        <g class="wood">
+          {beams.map((d, i) => (
+            <path class={`t${[1, 2, 0][i]}`} d={d} />
+          ))}
+        </g>
+        <g transform={`translate(${n(STEP)} 0)`}>
+          <path class="layer osb-board" d={`M${pts(outer)}Z`} />
+          <g clip-path="url(#answer-tri)">
+            <path class="flake" d={flakes[0]} />
+            <path class="flake light" d={flakes[1]} />
+          </g>
+          <path class="edge" d={`M${pts(outer)}Z`} />
+        </g>
+        <g transform={`translate(${n(2 * STEP)} 0)`}>
+          <path class="layer thick" d={`M${pts([[-26, 0], [outer[1][0] - 26, outer[1][1]], outer[1], outer[0]])}Z`} />
+          <path class="layer wool" d={`M${pts(outer)}Z`} />
+          <path class="fibre" d={fibres} clip-path="url(#answer-tri)" />
+          <path class="edge" d={`M${pts(outer)}Z`} />
+        </g>
+        <g transform={`translate(${n(3 * STEP)} 0)`}>
+          <path class="layer membrane" d={`M${pts(outer)}Z`} />
+          <path class="lap" d={`M${pts(tri(16))}Z`} />
+        </g>
+        <g transform={`translate(${n(4 * STEP)} 0)`}>
+          <g clip-path="url(#answer-tri)">
+            {shingles.map((d, i) => (
+              <path class={`shingle s${i}`} d={d} />
+            ))}
+          </g>
+          <path class="edge" d={`M${pts(outer)}Z`} />
+        </g>
+      </>
+    )
+  }
+  {
+    id === 'openings' && (
+      <g transform={`translate(${n(ownR + 2)} 0)`}>
+        {(
+          [
+            ['cork', front.filter((f) => !f.pentagon && f.ring < 3)],
+            ['osb', front.filter((f) => !f.pentagon && f.ring >= 3 && f.ring < 5)],
+            ['glass', front.filter((f) => f.pentagon || f.ring >= 5)],
+          ] as const
+        ).map(([skin, list]) => (
+          <g class={skin}>
+            {tones([...list], (f) => path(f, ownR)).map(({ tone, d }) => (
+              <path class={`t${tone}`} d={d} />
+            ))}
+          </g>
+        ))}
+        <g transform={`scale(${OWN})`}>
+          <path class="wall-end" d="M-0.6 0V-2.14H0.6V0z" />
+          <path class="door" d="M-0.48 0V-2.04H0.48V0z" />
+          <path class="porch" d="M-0.72 -2.14H0.72V-2.25H-0.72z" />
+          <path class="handle" d="M-0.36 -0.86V-1.3" />
+        </g>
+        <g class="person" transform={`translate(${n(W - ownR - 32)} 0)`}>
+          <circle cy={body.cy} r={body.r} />
+          <polygon points={body.points} />
+        </g>
+      </g>
+    )
+  }
+  {
+    id === 'delivery' && (
+      <>
+        {load.map((p) => (
+          <g class={p.type === 'A' ? 'wood' : 'gold'}>
+            <path class="hole" d={p.hole} />
+            <path class="behind" d={p.deep} />
+            <path class={`t${p.tone}`} d={p.frame} />
+          </g>
+        ))}
+        <path class="strap" d={`M112 -94V${n(-94 - 2 * piece.h)}M248 -94V${n(-94 - 2 * piece.h)}M384 -94V${n(-94 - 2 * piece.h)}`} />
+        <path class="plank" d="M12 -94H446V-80H12z" />
+        <path class="ink" d="M12 -80H470V-60H12zM440 -94V-262H448V-94z" />
+        <path class="ink" d="M466 -40V-232H574L614 -128L632 -116V-40z" />
+        <path class="pane" d="M510 -214H564L595 -134H510z" />
+        <path class="seam" d="M502 -226V-48M502 -124H610" />
+        <path class="ochre" d="M530 -106h34l-17 29zM632 -84V-66H618z" />
+        {[96, 182, 556].map((x) => (
+          <>
+            <circle class="tyre" cx={x} cy="-37" r="37" />
+            <circle class="hub" cx={x} cy="-37" r="15" />
+          </>
+        ))}
+      </>
+    )
+  }
+  {id !== 'licence' && <path class="ground" d={`M0 1H${W}`} />}
+</svg>
+
+<style>
+  svg {
+    width: 100%;
+    height: auto;
+  }
+  path,
+  rect,
+  circle {
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+  }
+  .osb {
+    --t0: var(--osb-0);
+    --t1: var(--osb-1);
+    --t2: var(--osb-2);
+  }
+  .cork {
+    --t0: var(--cork-0);
+    --t1: var(--cork-1);
+    --t2: var(--cork-2);
+  }
+  .fabric {
+    --t0: var(--fabric-0);
+    --t1: var(--fabric-1);
+    --t2: var(--fabric-2);
+  }
+  .glass {
+    --t0: var(--glass-0);
+    --t1: var(--glass-1);
+    --t2: var(--glass-2);
+  }
+  .wood {
+    --t0: var(--frame-a0);
+    --t1: var(--frame-a1);
+    --t2: var(--frame-a2);
+  }
+  .gold,
+  .helmet {
+    --t0: var(--frame-b0);
+    --t1: var(--ochre);
+    --t2: var(--frame-b2);
+  }
+  .t0,
+  .t1,
+  .t2,
+  .page,
+  .fold,
+  .line,
+  .wall,
+  .layer,
+  .edge,
+  .plank {
+    stroke: var(--ink);
+    stroke-width: 1.2;
+    fill-rule: evenodd;
+  }
+  .t0 {
+    fill: var(--t0);
+  }
+  .t1 {
+    fill: var(--t1);
+  }
+  .t2 {
+    fill: var(--t2);
+  }
+  .person,
+  .ink,
+  .tyre {
+    fill: var(--ink);
+  }
+  .ochre {
+    fill: var(--ochre);
+  }
+  .ground {
+    fill: none;
+    stroke: var(--ink);
+    stroke-width: 2;
+  }
+  .far {
+    fill: #a08c74;
+    fill-rule: evenodd;
+  }
+
+  /* Sheet */
+  .page {
+    fill: var(--paper);
+  }
+  .fold {
+    fill: var(--white);
+  }
+  .line,
+  .wall,
+  .edge {
+    fill: none;
+  }
+  .wall {
+    stroke-width: 3;
+  }
+
+  /* Tools */
+  .helmet path {
+    stroke-width: 0.6;
+  }
+  .rail,
+  .brace {
+    fill: none;
+    stroke: var(--ink);
+    stroke-width: 7;
+    vector-effect: none;
+  }
+  .rail.thin {
+    stroke-width: 4;
+  }
+  .brace {
+    stroke: var(--ochre);
+    stroke-width: 5;
+  }
+  .steel {
+    fill: #87938d;
+  }
+  .plank {
+    fill: var(--frame-a1);
+  }
+  .vial {
+    fill: var(--glass-2);
+  }
+
+  /* Layers of a wall */
+  .osb-board {
+    fill: var(--osb-2);
+  }
+  .flake {
+    fill: var(--osb-1);
+    opacity: 0.55;
+  }
+  .flake.light {
+    fill: #e6bd8a;
+    opacity: 0.8;
+  }
+  .wool {
+    fill: #b99a72;
+  }
+  .thick {
+    fill: #8d7250;
+  }
+  .fibre {
+    fill: none;
+    stroke: #8d7250;
+    stroke-width: 1.4;
+  }
+  .membrane {
+    fill: var(--ink-2);
+  }
+  .lap {
+    fill: none;
+    stroke: var(--paper);
+    stroke-width: 1.2;
+    stroke-dasharray: 5 5;
+    opacity: 0.7;
+  }
+  .shingle {
+    stroke: #453324;
+    stroke-width: 1;
+  }
+  .s0 {
+    fill: #7d624a;
+  }
+  .s1 {
+    fill: #91745a;
+  }
+  .s2 {
+    fill: #a5876a;
+  }
+  .s3 {
+    fill: #6d5440;
+  }
+
+  /* Door and lorry */
+  .porch {
+    fill: var(--wood-dark);
+  }
+  .wall-end {
+    fill: var(--frame-a1);
+  }
+  .door {
+    fill: var(--ink);
+  }
+  .handle,
+  .strap,
+  .seam {
+    fill: none;
+    stroke: var(--paper);
+    stroke-width: 2;
+  }
+  .strap {
+    stroke: var(--ink);
+    stroke-width: 3;
+  }
+  .hole {
+    fill: #6b4b2f;
+  }
+  .behind {
+    fill: #4b331f;
+  }
+  .pane {
+    fill: var(--glass-1);
+  }
+  .seam {
+    stroke-width: 1.2;
+    opacity: 0.5;
+  }
+  .tyre {
+    stroke: var(--white);
+    stroke-width: 4;
+  }
+  .hub {
+    fill: var(--paper);
+  }
+</style>

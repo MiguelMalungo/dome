@@ -17,6 +17,26 @@
   --line: rgba(30, 61, 52, 0.22);
   --focus: var(--ink); /* the focus ring; dark grounds set it to ochre */
 
+  /* The dome in drawings: in shade, in half light, in the light. Triangles A are wood and B are ochre; the covers have
+     the colours they have in the photos. */
+  --frame-a0: #c49a69;
+  --frame-a1: #dcb688;
+  --frame-a2: #efd4ab;
+  --frame-b0: #b87f1b;
+  --frame-b2: #ebbd5e;
+  --osb-0: #82603c;
+  --osb-1: #a87a49;
+  --osb-2: #cd9860;
+  --cork-0: #3f2c1d;
+  --cork-1: #5d412b;
+  --cork-2: #7c593b;
+  --fabric-0: #cdc4b1;
+  --fabric-1: #e6dfd0;
+  --fabric-2: #fbf8f0;
+  --glass-0: #93b1b6;
+  --glass-1: #b6ced1;
+  --glass-2: #dceaea;
+
   /* Type: one family, two widths. Wide and heavy speaks; condensed annotates. */
   --font: 'Archivo Variable', 'Archivo', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --step--1: 0.9375rem;

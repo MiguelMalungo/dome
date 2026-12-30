@@ -150,7 +150,7 @@ const pt = {
     mix: 'Pode combinar: um domo em OSB com alguns triângulos de vidro, por exemplo. Qualquer painel pode ser janela.',
     pick: 'Revestimento',
     windows: 'Janelas',
-    presets: { none: 'Nenhuma', pentagons: 'Pentágonos', sky: 'Topo de vidro' },
+    presets: { none: 'Nenhuma', pentagons: 'Pentágonos', sky: 'Topo de vidro', own: 'Uma a uma' },
     light: 'Hora do dia',
     day: 'Dia',
     night: 'Noite',
@@ -236,26 +236,37 @@ const pt = {
     title: 'Antes de começar.',
     items: [
       {
+        id: 'cost',
+        q: 'Quanto custa um domo?',
+        a: 'Depende de quatro coisas: o tamanho, o revestimento, quem o monta e onde fica o terreno. Conte-nos o que tem em mente no pedido de orçamento e respondemos com um valor para o seu caso.',
+      },
+      {
+        id: 'licence',
         q: 'Preciso de licença para construir um domo?',
         a: 'Depende do tamanho, do uso e do município. Uma habitação precisa, em regra, de licenciamento na câmara municipal; estruturas pequenas ou amovíveis podem ter regras mais simples. Ajudamos a preparar a documentação técnica para o seu processo.',
       },
       {
+        id: 'time',
         q: 'Quanto tempo demora a montar?',
         a: 'Depende do modelo, do revestimento e de quantas pessoas ajudam. A estrutura sobe depressa; o revestimento e os acabamentos são o que leva mais tempo. No orçamento damos-lhe uma estimativa para o seu caso.',
       },
       {
+        id: 'tools',
         q: 'Que ferramentas são precisas?',
         a: 'Aparafusadora, escadote, um andaime simples para os anéis superiores, nível e equipamento de proteção. A lista completa vem no manual.',
       },
       {
+        id: 'comfort',
         q: 'É confortável no inverno e no verão?',
         a: 'Com os revestimentos isolados, em OSB ou cortiça, sim: menos superfície exterior significa menos perdas de calor no inverno e menos ganhos no verão. O tecido técnico é pensado para uso sazonal.',
       },
       {
+        id: 'openings',
         q: 'Posso acrescentar janelas, portas ou combinar revestimentos?',
         a: 'Sim. Qualquer triângulo pode ser envidraçado e a entrada pode ser desenhada à medida.',
       },
       {
+        id: 'delivery',
         q: 'Onde entregam?',
         a: 'Em Portugal continental. Para outros destinos, incluindo o resto da Europa, fale connosco.',
       },
@@ -493,7 +504,7 @@ const en: typeof pt = {
     mix: 'You can combine them: an OSB dome with a few glass triangles, for example. Any panel can be a window.',
     pick: 'Cover',
     windows: 'Windows',
-    presets: { none: 'None', pentagons: 'Pentagons', sky: 'Glass top' },
+    presets: { none: 'None', pentagons: 'Pentagons', sky: 'Glass top', own: 'One by one' },
     light: 'Time of day',
     day: 'Day',
     night: 'Night',
@@ -578,26 +589,37 @@ const en: typeof pt = {
     title: 'Before you start.',
     items: [
       {
+        id: 'cost',
+        q: 'How much does a dome cost?',
+        a: 'It depends on four things: the size, the cover, who puts it up and where the land is. Tell us what you have in mind in the quote form and we will come back with a figure for your project.',
+      },
+      {
+        id: 'licence',
         q: 'Do I need planning permission for a dome?',
         a: 'It depends on the size, the use and the municipality. A home generally needs a building permit from the local council; small or removable structures may have simpler rules. We help prepare the technical documents for your application.',
       },
       {
+        id: 'time',
         q: 'How long does it take to build?',
         a: 'It depends on the model, the cover and how many people help. The frame goes up quickly; the cover and finishes take the most time. Your quote includes an estimate for your project.',
       },
       {
+        id: 'tools',
         q: 'Which tools do I need?',
         a: 'A drill-driver, a stepladder, simple scaffolding for the upper rings, a level and safety gear. The full list is in the manual.',
       },
       {
+        id: 'comfort',
         q: 'Is it comfortable in winter and summer?',
         a: 'With the insulated covers, OSB or cork, yes: less outside surface means less heat lost in winter and less gained in summer. The technical fabric is designed for seasonal use.',
       },
       {
+        id: 'openings',
         q: 'Can I add windows and doors, or combine covers?',
         a: 'Yes. Any triangle can be glazed and the entrance can be designed to order.',
       },
       {
+        id: 'delivery',
         q: 'Where do you deliver?',
         a: 'Mainland Portugal. For other destinations, including the rest of Europe, get in touch.',
       },

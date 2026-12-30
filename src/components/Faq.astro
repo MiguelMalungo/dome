@@ -1,6 +1,9 @@
 ---
+// Questions, one open at a time, each with a drawing of its answer. On a computer the drawing stands under the title and
+// the next one is uncovered over it, along the slope of a triangle; on a phone it comes under its answer.
 import { t, type Lang } from '../i18n/ui';
 import { typeset } from '../lib/typeset';
+import AnswerDrawing from './AnswerDrawing.astro';
 
 interface Props {
   lang: Lang;
@@ -14,10 +17,13 @@ const c = t(lang).faq;
     <h2>{c.title}</h2>
     <div class="list">
       {
-        c.items.map((item) => (
-          <details name="faq">
+        c.items.map((item, i) => (
+          <details name="faq" open={i === 0}>
             <summary>{item.q}</summary>
             <p set:html={typeset(item.a)} />
+            <div class="picture">
+              <AnswerDrawing id={item.id} />
+            </div>
           </details>
         ))
       }
@@ -29,14 +35,6 @@ const c = t(lang).faq;
   .faq {
     background: var(--white);
     color: var(--ink);
-  }
-  .grid {
-    display: grid;
-    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-    gap: clamp(32px, 4vw, 72px);
-  }
-  h2 {
-    max-width: 8ch;
   }
   details {
     border-bottom: 1px solid var(--line);
@@ -81,12 +79,86 @@ const c = t(lang).faq;
     padding: 0 3rem 1.5rem 0;
     color: var(--text);
   }
-  @media (max-width: 900px) {
+
+  @media (min-width: 901px) {
     .grid {
-      grid-template-columns: minmax(0, 1fr);
+      --gap: clamp(40px, 5vw, 88px);
+      --under: clamp(36px, 4vw, 72px); /* from the title to the drawing */
+      position: relative;
+      display: grid;
+      grid-template: auto 1fr / repeat(2, minmax(0, 1fr));
+      column-gap: var(--gap);
+    }
+    .list {
+      grid-area: 1 / 2 / 3 / 3;
+    }
+    /* Room for the drawing, whichever it is. */
+    .grid::after {
+      content: '';
+      grid-area: 2 / 1;
+      align-self: start;
+      margin-top: var(--under);
+      aspect-ratio: 640 / 375;
+    }
+    .picture {
+      position: absolute;
+      top: calc(2 * 0.98 * var(--step-4) + var(--under)); /* the title takes two lines */
+      left: var(--gutter);
+      width: calc(50% - var(--gutter) - var(--gap) / 2);
+      aspect-ratio: 640 / 375;
+      display: grid;
+      align-items: end; /* all on the same ground */
+      background: var(--white);
+    }
+  }
+  @media (max-width: 900px) {
+    h2 {
+      margin-bottom: clamp(32px, 6vw, 48px);
     }
     p {
-      padding-right: 0;
+      padding: 0 0 1.25rem;
+    }
+    .picture {
+      max-width: 560px;
+      padding-bottom: 1.75rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    details {
+      interpolate-size: allow-keywords;
+    }
+    details::details-content {
+      block-size: 0;
+      overflow: clip;
+      transition:
+        block-size 0.45s var(--glide),
+        content-visibility 0.7s allow-discrete;
+    }
+    details[open]::details-content {
+      block-size: auto;
+    }
+  }
+  @media (min-width: 901px) and (prefers-reduced-motion: no-preference) {
+    .picture {
+      --shut: polygon(0 0, 0 0, -36% 100%, -36% 100%);
+      --full: polygon(0 0, 136% 0, 100% 100%, -36% 100%);
+      clip-path: var(--shut);
+      transition: clip-path 0.7s var(--glide);
+    }
+    /* The one before stays until the new one has covered it. */
+    .list:has([open]) .picture {
+      clip-path: var(--full);
+      transition: none;
+    }
+    details[open] .picture {
+      z-index: 1;
+      animation: uncover 0.7s var(--glide);
+    }
+    @keyframes uncover {
+      from {
+        clip-path: var(--shut);
+      }
     }
   }
 </style>

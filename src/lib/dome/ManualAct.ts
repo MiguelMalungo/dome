@@ -1,8 +1,8 @@
 // "Como funciona" as a living assembly manual: the same 105 frames drawn in ink on paper. They stand as
 // a dome in three sizes, come apart into the stacks they ship in, wait while the base goes down, and
 // go up ring by ring. Everything follows one number, `target`, from 0 to 4: one unit per step. The page beside
-// it turns at 1, 2 and 3 (src/scripts/home.ts), so that is where the drawing sets off too; it has settled by
-// the middle of the step and then holds still to be read.
+// it turns at 1, 2 and 3 (src/scripts/home.ts), so that is where the drawing sets off too; it settles early in the
+// step and then holds still to be read. Only the last page takes longer: 105 frames go up before the view closes in.
 import {
   BufferAttribute,
   BufferGeometry,
@@ -123,8 +123,8 @@ const VIEWS = [
   { turn: 0.42, tilt: 0.88, across: 3.9, right: 0.02, up: 0.16 },
   { turn: -0.46, tilt: 0.36, across: 2.5, right: 0.02, up: 0.3 },
 ];
-/** When the view goes over to pages 2, 3 and 4. */
-const TURNS = [[1, 1.45], [2, 2.4], [3.05, 3.65]] as const;
+/** When the view goes over to pages 2, 3 and 4. It only comes closer to the dome once the stacks around it are empty. */
+const TURNS = [[1, 1.45], [2, 2.4], [3.45, 3.9]] as const;
 
 interface Slot {
   x: number;
@@ -315,7 +315,7 @@ export class ManualAct implements Act {
   private place(p: number) {
     const apart = ramp(1, 1.5, p);
     const aside = smooth(2, 2.24, p);
-    const build = ramp(3, 3.72, p);
+    const build = ramp(3, 3.6, p);
     const s = this.size / 6;
     const m = new Matrix4();
     const q = new Quaternion();
