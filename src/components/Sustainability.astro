@@ -4,6 +4,7 @@
 import { t, type Lang } from '../i18n/ui';
 import { envelope, sphereRadius } from '../lib/dome/geometry';
 import { facets, path } from '../lib/drawing';
+import Cutaway from './Cutaway.astro';
 
 interface Props {
   lang: Lang;
@@ -56,38 +57,21 @@ const friezes = [
       </div>
     </figure>
 
-    <ul class="points">
-      {
-        c.points.map((p) => (
-          <li>
-            <h3>{p.title}</h3>
-            <p>
-              {p.text}
-              {p.note && (
-                <sup class="src">
-                  <a href={`#nota-${p.note}`} aria-label={`${c.sources}, ${p.note}`}>
-                    {p.note}
-                  </a>
-                </sup>
-              )}
-            </p>
-          </li>
-        ))
-      }
-    </ul>
-
-    <div class="sources">
-      <h3 class="note">{c.sources}</h3>
-      <ol>
-        <li id="nota-1">{c.footnotes[0]}</li>
-        <li id="nota-2"><a href={c.sourceUrl} rel="noopener">{c.footnotes[1]}</a></li>
-      </ol>
-    </div>
+    <Cutaway lang={lang}>
+      <div class="sources">
+        <h3 class="note">{c.sources}</h3>
+        <ol>
+          <li id="nota-1">{c.footnotes[0]}</li>
+          <li id="nota-2"><a href={c.sourceUrl} rel="noopener">{c.footnotes[1]}</a></li>
+        </ol>
+      </div>
+    </Cutaway>
   </div>
 </section>
 
 <style>
   .green {
+    overflow: clip; /* the ground of the drawing runs past both edges */
     background: var(--ochre);
     color: var(--deep);
     --focus: var(--deep);
@@ -186,30 +170,14 @@ const friezes = [
   .key.empty {
     background: var(--white);
   }
-  .points {
-    grid-column: 1 / -1;
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: clamp(32px, 4vw, 64px) clamp(24px, 3.4vw, 64px);
-  }
-  .points li {
-    display: grid;
-    align-content: start;
-    gap: 0.6rem;
-  }
-  .points h3 {
-    font-size: clamp(1.375rem, 1.1rem + 0.8vw, 1.875rem);
-  }
-  .points p {
-    max-width: 42ch;
-  }
+  /* The last cell of the drawing's grid. */
   .sources {
-    grid-column: 1 / -1;
+    grid-area: 3 / 3;
+    align-self: start;
+    z-index: 1;
     display: grid;
     gap: 0.4rem;
+    padding: 0.35rem 0 0 20px;
     font-size: var(--step--1);
   }
   .sources h3 {
@@ -218,7 +186,7 @@ const friezes = [
   .sources ol {
     margin: 0;
     padding-left: 1.3em;
-    max-width: 90ch;
+    max-width: 60ch;
   }
   .sources li {
     scroll-margin-top: 120px;
@@ -234,14 +202,12 @@ const friezes = [
     figcaption {
       grid-column: 1 / -1;
     }
-    .points {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+    .sources {
+      grid-area: 3 / 1;
+      padding-left: 0;
     }
   }
   @media (max-width: 640px) {
-    .points {
-      grid-template-columns: minmax(0, 1fr);
-    }
     .count .wide {
       display: none;
     }

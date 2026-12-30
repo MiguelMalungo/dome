@@ -18,29 +18,30 @@ Marketing site for **D’OME**, a business selling wooden geodesic dome kits (DI
 
 - Portuguese (pt-PT, European Portuguese) is the default at `/`; English at `/en/`.
 - **All copy lives in `src/i18n/ui.ts`.** Never hard-code text in components. Every key must exist in both `pt` and `en` (the `en` object is typed from `pt`).
+- Print sentences through `typeset()` (`src/lib/typeset.ts`, with `set:html`) where they can hold “CO₂” or a hyphenated word such as “mantém-no”.
 - Use European Portuguese spelling and vocabulary (equipa, telemóvel, contacto, registo…), never Brazilian.
 
 ## Structure
 
 - `DESIGN.md`: the idea behind the site, the palette, type and motion rules. Read it before changing how something looks or moves.
-- `src/components/HomePage.astro`: the one-page home, sections in order: Hero, Facts, HowItWorks, Models, Covers, Sustainability, Services, Faq, QuoteForm. Other pages: privacy, thanks, 404.
+- `src/components/HomePage.astro`: the one-page home, sections in order: Hero, Facts, HowItWorks, Models, Inside, Covers, Sustainability (with Cutaway, the drawing its notes point at), Services, Faq, QuoteForm. Other pages: privacy, thanks, 404.
 - Section anchors are Portuguese in both languages: `#como-funciona #modelos #revestimentos #sustentabilidade #construimos #perguntas #orcamento`. The manual's four pages are `#passo-1` … `#passo-4`.
 - `src/config.ts`: contact details (empty = hidden) and model specs.
 - `src/components/Logo.astro`: the D’OME wordmark as inline SVG (`lattice` | `solid`), coloured by `currentColor`.
 - `src/assets/plates/` + `src/lib/plates.ts`: the photos. They are Blender renders of the site's own dome, made and exported by `scripts/photos/` (how: `docs/images.md`). Don't swap one for another picture: the live 3D lines up with them pixel for pixel.
-- `src/lib/drawing.ts`: dome elevations and plans as SVG, drawn at build time from the same geometry. `src/lib/plans.ts`: the example floor plans, in metres.
+- `src/lib/drawing.ts`: dome elevations and plans as SVG (cladding, timber frames, bolts, outline), drawn at build time from the same geometry. `src/lib/plans.ts`: the example floor plans, in metres.
 - `src/assets/photos/`, `src/illustrations/*.svg` and `scripts/photos/higgsfield.mjs` are only used by the promo video. The drawings come from `python3 scripts/illustrations/render.py`; don't hand-edit them.
 - `brand/`: logo files (SVG + PNG) for use outside the site.
 - 3D + motion (progressive enhancement): `Base.astro` adds `html.stage` only with WebGL 2 on a real GPU, no reduced motion and no data saver; without it every section has its own still pictures, and the page is complete. If the 3D fails later, `src/scripts/home.ts` removes the class.
-- `src/lib/dome/`: `geometry.ts` (3V 5/8, 105 faces: 75 A + 30 B, and `envelope()` for the 18 % claim) → `pieces.ts` (one timber frame + one panel per face, shared with Blender) → three scenes, one canvas that moves between them (`stage.ts`): `HeroAct.ts` (panels fly onto the photographed structure; the twelve triangles the porch touches arrive last, as one wall), `ManualAct.ts` (the drawing; its `target` runs from 0 to 4, one whole number per page), `CoversAct.ts` (panels flip to another skin; click one to make it a window). `plate.ts` keeps the live camera and the photos in register.
-- `src/scripts/`: `home.ts` starts the hero, turns the manual's pages (with or without the 3D) and loads the other two scenes when they come near; `manual.ts`, `covers.ts` (also hands the chosen dome to the quote form), `smooth-scroll.ts`. Keep motion to these moments: no generic fade-ins on every section.
+- `src/lib/dome/`: `geometry.ts` (3V 5/8, 105 faces: 75 A + 30 B, and `envelope()` for the 18 % claim) → `pieces.ts` (one timber frame + one panel per face, shared with Blender) → three scenes, one canvas that moves between them (`stage.ts`): `HeroAct.ts` (all 105 panels fly onto the photographed structure one by one, then the porch with the door, `porch.ts`, docks), `ManualAct.ts` (the drawing; its `target` runs from 0 to 4, one whole number per page), `CoversAct.ts` (panels flip to another skin; click one to make it a window). `plate.ts` keeps the live camera and the photos in register.
+- `src/scripts/`: `home.ts` starts the hero, turns the manual's pages (with or without the 3D) and loads the other two scenes when they come near; `manual.ts`, `covers.ts` (also hands the chosen dome to the quote form), `smooth-scroll.ts`. The quote form leaves the chosen model, cover and service (never personal data) in `sessionStorage` for the thank-you page. Keep motion to these moments: no generic fade-ins on every section.
 - `video/`: separate Remotion project (own `package.json`) for the 9:16 Reels/TikTok promo, PT + EN. Copy in `video/src/copy.ts` (same rules: European Portuguese, no invented numbers). Every scene starts on a bar of the beat map in `video/src/timeline.ts`; keep cuts on the grid (`bar(n)`; 90.75 BPM, so a beat is 19.83 frames; video starts on the downbeat at 0:31.8, big drop at `bar(4)`, break and end card from `bar(12)`). Text stays inside `SAFE` (Reels/TikTok UI).
 
 ## Brand
 
 - Colours: pine `#1E3D34` (ink), paper `#F2F3EF`, ochre accent `#D49A2A` (decorative only; use `#85570C` for ochre text on light backgrounds), wood `#C99A66`, wood dark `#5E3F25`. Tokens in `src/styles/global.css`.
 - Type: Archivo Variable; headings at `font-stretch: 112–115%`, weight 800.
-- Motif: the ochre triangle (the logo’s apostrophe) for eyebrows, bullets and step numbers.
+- Motif: the ochre triangle (the logo’s apostrophe) for bullets, step numbers and the mark in every button (`.btn` in `global.css`; `--on`, `--back`, `--light`, `--ochre` variants, coloured through its `--btn-*` variables).
 - The logo’s D is the dome seen from the side, the O is the dome seen from above. Don’t redraw it with a font.
 
 ## Content rules

@@ -146,6 +146,8 @@ export class ManualAct implements Act {
   private h = 1;
   /** Share of the width, from the left, that the drawing keeps to; text sits over the rest. */
   private room = 1;
+  /** Height at the top, in pixels, that belongs to the title. */
+  private head = 0;
   private last = { ring: -1, count: -1, size: -1 };
 
   constructor(
@@ -225,7 +227,10 @@ export class ManualAct implements Act {
   resize(w: number, h: number, dpr: number) {
     this.w = w;
     this.h = h;
-    this.room = parseFloat(getComputedStyle(this.host).getPropertyValue('--room')) || 1;
+    const style = getComputedStyle(this.host);
+    this.room = parseFloat(style.getPropertyValue('--room')) || 1;
+    const title = this.host.closest('[data-manual]')?.querySelector('[data-manual-title]');
+    this.head = title && style.getPropertyValue('--head') !== '0' ? Math.max(0, title.getBoundingClientRect().bottom - this.host.getBoundingClientRect().top) : 0;
     this.draw_.uniforms.uLine.value = Math.max(1, 1.05 * dpr);
   }
 
@@ -261,16 +266,19 @@ export class ManualAct implements Act {
     // still grows on the page from one size to the next; the person beside it keeps the scale honest.
     const s = this.size / 6;
     const apart = smooth(1, 1.4, p);
-    const view = (1.7 + s * 1.35) * (1 - apart) + 3.4 * apart + smooth(2, 2.35, p) * 1.05 - smooth(3.2, 3.65, p) * 1.55;
-    const midY = (0.1 + s * 0.52) * (1 - apart) + 0.12 * apart + smooth(3, 3.55, p) * 0.38;
+    const view = (1.55 + s * 1.28) * (1 - apart) + 3.4 * apart + smooth(2, 2.35, p) * 1.05 - smooth(3.2, 3.65, p) * 1.55;
+    const midY = (0.1 + s * 0.5) * (1 - apart) + 0.12 * apart + smooth(3, 3.55, p) * 0.32;
     c.lookAt(0, 0, 0);
     c.position.y += midY;
     const half = view / 2;
-    const aspect = (this.w * this.room) / this.h;
+    const free = this.h - this.head;
+    const aspect = (this.w * this.room) / free;
     const [hw, hh] = aspect > 1.12 ? [half * 0.9 * aspect, half * 0.9] : [half, half / aspect];
-    c.left = -hw;
-    c.right = -hw + (2 * hw) / this.room;
-    c.top = hh;
+    // The first page leans left, to make room for the person; the stacks reach further left than the dome, and lean right.
+    const aside = 0.17 * apart * (1 - smooth(2, 2.3, p)) - 0.1 * (1 - apart);
+    c.left = -hw - aside;
+    c.right = -hw - aside + (2 * hw) / this.room;
+    c.top = hh * (1 + (2 * this.head) / free);
     c.bottom = -hh;
     c.updateProjectionMatrix();
     c.updateMatrixWorld();

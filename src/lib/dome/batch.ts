@@ -44,9 +44,10 @@ export const POSE_GLSL = /* glsl */ `
 
 /**
  * Merges one mesh per piece. Adds where each vertex rests on the dome, as built and flipped over, and where it
- * would rest in the place of another piece (`stand`).
+ * would rest in the place of another piece (`stand`). The pieces marked `last` are drawn after all the others,
+ * so that those show through them.
  */
-export function mergePieces(pieces: PieceData[], pick: (p: PieceData) => PieceMesh, stand?: number[]) {
+export function mergePieces(pieces: PieceData[], pick: (p: PieceData) => PieceMesh, stand?: number[], last?: boolean[]) {
   const meshes = pieces.map(pick);
   const count = meshes.reduce((n, m) => n + m.position.length / 3, 0);
   const position = new Float32Array(count * 3);
@@ -58,6 +59,7 @@ export function mergePieces(pieces: PieceData[], pick: (p: PieceData) => PieceMe
   const info = new Float32Array(count * 2); // part, tint
   const piece = new Float32Array(count);
   const index: number[] = [];
+  const late: number[] = [];
   const v = new Vector3();
   const m4 = new Matrix4();
   const m4b = new Matrix4();
@@ -78,7 +80,7 @@ export function mergePieces(pieces: PieceData[], pick: (p: PieceData) => PieceMe
       info[(o + k) * 2 + 1] = m.tint[k];
       piece[o + k] = i;
     }
-    for (const k of m.index) index.push(o + k);
+    for (const k of m.index) (last?.[i] ? late : index).push(o + k);
     o += n;
   });
   const g = new BufferGeometry();
@@ -90,6 +92,6 @@ export function mergePieces(pieces: PieceData[], pick: (p: PieceData) => PieceMe
   if (stand) g.setAttribute('aStand', new BufferAttribute(other, 3));
   g.setAttribute('aInfo', new BufferAttribute(info, 2));
   g.setAttribute('aPiece', new BufferAttribute(piece, 1));
-  g.setIndex(index);
+  g.setIndex(index.concat(late));
   return g;
 }

@@ -21,7 +21,7 @@ import {
 } from 'three';
 import { POSE_GLSL, type Pose } from './batch';
 import { PANEL, type PieceData } from './pieces';
-import { HORIZON, type Crop, type PhotoBox } from './plate';
+import { HORIZON, SUN, type Crop, type PhotoBox } from './plate';
 
 const blank = (() => {
   const t = new DataTexture(new Uint8Array([20, 42, 34, 255]), 1, 1);
@@ -60,6 +60,8 @@ const PIECE_VERT = /* glsl */ `
   varying vec3 vEdge;
   varying float vInside;
   varying vec2 vPlane;
+  varying vec3 vWorld;
+  varying vec3 vUp;
   varying vec4 vS;
   varying vec4 vN;
   void main() {
@@ -71,40 +73,67 @@ const PIECE_VERT = /* glsl */ `
     vStand = (uPhoto * vec4(aStand, 1.0)).xyw;
     vEdge = aEdge;
     vInside = aInfo.x;
-    gl_Position = projectionMatrix * viewMatrix * pieceMatrix() * vec4(position, 1.0);
+    mat4 placed = pieceMatrix();
+    vec4 world = placed * vec4(position, 1.0);
+    vWorld = world.xyz;
+    vUp = placed[2].xyz;
+    gl_Position = projectionMatrix * viewMatrix * world;
     // An opening showing photo 0 lies behind everything; one showing photo 1 seals its triangle.
     if (uOpenings > 0.5 && vS.x < 0.5) gl_Position.z = gl_Position.w * 0.99999;
   }
 `;
-// State 0: photo on the outside, photo on the inside (-1 = bare lining), light, highlight.
+// State 0: photo on the outside, photo on the inside (-1 = bare lining), light, highlight (below 0: how far a pane is
+// still see-through, -1 = all the way).
 // State 1: night (0 to 1), dim (a window at dusk before its lamp is lit), how much the outside wears another
 // piece's part of the photo (for pieces the camera only sees edge on or from behind), and the width of the
 // wooden frame around a window seen from inside (0 = none; a third reaches the middle).
 const PIECE_FRAG = /* glsl */ `
   precision highp float;
   uniform sampler2D tDay0, tDay1, tDay2, tDay3, tDay4, tNight0, tNight1, tNight2, tNight3, tNight4;
-  uniform vec3 uLining, uAccent;
+  uniform vec4 uRect[5]; // the part of the photo a source holds: left, top, 1 / width, 1 / height
+  uniform vec3 uLining, uAccent, uSun;
+  uniform float uSettle; // 1: sources 2 and up have become photo 0
   varying vec3 vFront;
   varying vec3 vBack;
   varying vec3 vStand;
   varying vec3 vEdge;
   varying float vInside;
   varying vec2 vPlane;
+  varying vec3 vWorld;
+  varying vec3 vUp;
   varying vec4 vS;
   varying vec4 vN;
-  // The bare inside of a panel: pressed wood strands lying every which way.
+  float grain(float x) {
+    float i = floor(x), f = fract(x);
+    vec2 h = fract(sin(vec2(i, i + 1.0) * 127.1) * 43758.5453);
+    return mix(h.x, h.y, f * f * (3.0 - 2.0 * f)) - 0.5;
+  }
+  // The bare inside of a panel: planed wood, its grain only as fine as the screen can show.
   vec3 board() {
-    float v = 0.5;
-    for (int k = 0; k < 4; k++) {
-      float a = float(k) * 0.83 + 0.35;
-      vec2 q = mat2(cos(a), -sin(a), sin(a), cos(a)) * vPlane * vec2(16.0, 74.0);
-      vec2 cell = floor(q + float(k) * 7.7);
-      float h = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
-      if (h > 0.45) v = fract(h * 13.7);
-    }
-    return uLining * (0.86 + 0.26 * v);
+    float piece = floor(vPlane.x + 0.5);
+    float x = vPlane.x + 0.012 * sin(vPlane.y * 9.0 + piece);
+    float w = fwidth(vPlane.x);
+    float g = 0.0;
+    g += grain(x * 34.0) * 0.075 * (1.0 - smoothstep(0.2, 0.7, w * 34.0));
+    g += grain(x * 120.0 + piece) * 0.05 * (1.0 - smoothstep(0.2, 0.7, w * 120.0));
+    return uLining * (0.97 + g + 0.07 * (fract(piece * 0.618) - 0.5));
+  }
+  // A pane in the air: what is behind it shows through, and it mirrors the evening sky, more the flatter you see it.
+  vec4 pane() {
+    vec3 v = normalize(cameraPosition - vWorld);
+    vec3 n = normalize(vUp);
+    float facing = dot(n, v);
+    vec3 r = reflect(-v, facing < 0.0 ? -n : n);
+    vec3 sky = r.y > 0.0 ? mix(vec3(0.95, 0.84, 0.71), vec3(0.56, 0.68, 0.7), sqrt(r.y)) : mix(vec3(0.95, 0.84, 0.71), vec3(0.46, 0.4, 0.24), min(1.0, -r.y * 5.0));
+    float glint = pow(max(dot(r, uSun), 0.0), 60.0);
+    float f = 1.0 - abs(facing);
+    return vec4(sky + glint * vec3(0.5, 0.36, 0.2), clamp(0.2 + 0.62 * f * f * f + glint * 0.7, 0.0, 0.92));
   }
   vec3 pick(int src, vec2 uv, vec2 dx, vec2 dy) {
+    vec4 r = uRect[src];
+    uv = (uv - r.xy) * r.zw;
+    dx *= r.zw;
+    dy *= r.zw;
     vec3 day, night;
     if (src == 0) { day = textureGrad(tDay0, uv, dx, dy).rgb; night = textureGrad(tNight0, uv, dx, dy).rgb; }
     else if (src == 1) { day = textureGrad(tDay1, uv, dx, dy).rgb; night = textureGrad(tNight1, uv, dx, dy).rgb; }
@@ -121,22 +150,31 @@ const PIECE_FRAG = /* glsl */ `
     vec2 fx = dFdx(front), fy = dFdy(front), bx = dFdx(back), by = dFdy(back), sx = dFdx(stand), sy = dFdy(stand);
     bool inside = vInside > 0.5;
     int src = int(floor((inside ? vS.y : vS.x) + 0.5));
+    float edge = min(vEdge.x, min(vEdge.y, vEdge.z));
     vec3 c;
     if (src < 0) c = board() * mix(1.0, 0.2, vN.x);
     else if (inside) {
       c = pick(src, back, bx, by);
-      if (vN.w > 0.0) c = mix(board(), c * vec3(0.9, 0.96, 0.97), step(vN.w, min(vEdge.x, min(vEdge.y, vEdge.z))));
+      if (vN.w > 0.0) c = mix(board(), c * vec3(0.9, 0.96, 0.97), step(vN.w, edge));
     } else {
       c = pick(src, front, fx, fy);
-      if (vN.z > 0.0) c = mix(c, pick(src, stand, sx, sy), vN.z);
+      if (src > 1 && uSettle > 0.0) c = mix(c, pick(0, front, fx, fy), uSettle);
+      if (vN.z > 0.0) c = mix(c, pick(0, stand, sx, sy), vN.z);
     }
     c *= vS.z;
-    if (vS.w > 0.0) {
+    float solid = 1.0;
+    if (vS.w < 0.0) {
+      float w = fwidth(edge) * 0.75 + 1e-5;
+      float open = smoothstep(0.075 - w, 0.075 + w, edge) * min(1.0, -vS.w);
+      vec4 glass = pane();
+      c = mix(c, glass.rgb, open);
+      solid = mix(1.0, glass.a, open);
+    } else if (vS.w > 0.0) {
       vec3 a = min(vEdge, 1.0 - vEdge) / max(fwidth(vEdge), 1e-5);
       float line = 1.0 - smoothstep(2.0, 3.4, min(a.x, min(a.y, a.z)));
       c = mix(c * (1.0 + 0.12 * vS.w), uAccent, line * vS.w);
     }
-    gl_FragColor = vec4(c, 1.0);
+    gl_FragColor = vec4(c, solid);
   }
 `;
 
@@ -149,7 +187,10 @@ export class PhotoPieces extends Mesh<BufferGeometry, ShaderMaterial> {
       uPose: { value: pose.texture },
       uPhoto: { value: photo },
       uOpenings: { value: 0 },
-      uLining: { value: new Color().setRGB(0.84, 0.61, 0.37) },
+      uRect: { value: Array.from({ length: SOURCES }, () => new Vector4(0, 0, 1, 1)) },
+      uSettle: { value: 0 },
+      uSun: { value: SUN },
+      uLining: { value: new Color().setRGB(0.87, 0.68, 0.45) },
       uAccent: { value: new Color().setRGB(0.89, 0.68, 0.26) },
     };
     for (let i = 0; i < SOURCES; i++) {
@@ -165,6 +206,16 @@ export class PhotoPieces extends Mesh<BufferGeometry, ShaderMaterial> {
   }
   setPhoto(m: Matrix4) {
     (this.material.uniforms.uPhoto.value as Matrix4).copy(m);
+  }
+  /** Source `i` holds only `part` of the photo `whole`; `half`: it is the left (0) or right (1) half of its file. */
+  setPart(i: number, whole: Crop, part: Crop, half: 0 | 1) {
+    const [w, h] = [part.w / whole.w, part.h / whole.h];
+    const [x, y] = [(part.x - whole.x) / whole.w, (part.y - whole.y) / whole.h];
+    (this.material.uniforms.uRect.value as Vector4[])[i].set(x - half * w, y, 0.5 / w, 1 / h);
+  }
+  /** Sources 2 and up fade into photo 0. */
+  settle(amount: number) {
+    this.material.uniforms.uSettle.value = amount;
   }
 }
 

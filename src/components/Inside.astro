@@ -1,0 +1,80 @@
+---
+// The view the other pictures cannot give: a D’OME 6 from the inside, furnished after its own example plan
+// (scripts/photos/blender/interior.py). One line, the picture, one caption.
+import { t, type Lang } from '../i18n/ui';
+import { FORMATS, plate, srcset } from '../lib/plates';
+import { typeset } from '../lib/typeset';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+const c = t(lang).inside;
+---
+
+<section class="inside" data-part="modelos">
+  <div class="wrap">
+    <h2>{c.title}</h2>
+  </div>
+  <figure>
+    <picture>
+      {FORMATS.map((f) => <source media="(max-aspect-ratio: 4/5)" type={`image/${f}`} srcset={plate('inside-tall-900', f)} />)}
+      {FORMATS.map((f) => <source type={`image/${f}`} srcset={srcset('inside-wide', [1600, 2400], f)} sizes="100vw" />)}
+      <img src={plate('inside-wide-1600', 'webp')} alt={c.alt} width="1600" height="889" loading="lazy" decoding="async" />
+    </picture>
+    <figcaption>
+      <p class="wrap note"><span set:html={typeset(c.text)} /></p>
+    </figcaption>
+  </figure>
+</section>
+
+<style>
+  .inside {
+    background: var(--paper);
+    color: var(--ink);
+  }
+  h2 {
+    margin-bottom: clamp(24px, 3vw, 52px);
+  }
+  figure {
+    margin: 0;
+  }
+  img {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1600 / 889;
+    max-height: 100svh;
+    object-fit: cover;
+    object-position: 50% 78%;
+  }
+  /* The caption already stands on the ground of the next section. */
+  figcaption {
+    padding-block: clamp(18px, 1.8vw, 28px) 0;
+    background: var(--deep);
+    color: #d5ddd7;
+  }
+  figcaption p {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.6em;
+  }
+  figcaption p::before {
+    content: '';
+    width: 1em;
+    height: 0.86em;
+    margin-top: 0.24em;
+    background: var(--ochre);
+    clip-path: var(--tri-up);
+  }
+  @media (min-width: 901px) {
+    h2 {
+      font-size: min(5.6vw, 6.6rem); /* one line, right across */
+      white-space: nowrap;
+    }
+  }
+  @media (max-aspect-ratio: 4/5) {
+    img {
+      aspect-ratio: 900 / 1125;
+    }
+  }
+</style>

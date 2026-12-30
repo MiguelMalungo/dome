@@ -50,7 +50,7 @@ async function start() {
   stage.add(act);
   lazyActs(stage, manual);
 
-  const sets: { frame: string; ghost: string; house: string; night: string }[] = JSON.parse(hero.dataset.sets!);
+  const sets: import('../lib/dome/HeroAct').HeroPhotos[] = JSON.parse(hero.dataset.sets!);
   const load = () => {
     const src = new URL(img.currentSrc).pathname;
     return act.load(sets.find((s) => new URL(s.frame, location.href).pathname === src) ?? sets[0]);

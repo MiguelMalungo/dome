@@ -1,11 +1,12 @@
 // The hero photo comes apart into its real triangles. At rest it is the photo of the timber structure;
-// scrolling locks 105 cover pieces onto it, each carrying its part of the photo of the finished house, and the
-// triangles around the front door come last, as one wall; then night falls and the windows light up one by one.
+// scrolling locks 105 cover pieces onto it, each carrying its part of the photo of the finished house; the porch
+// with the front door docks onto the closed wall; then night falls and the windows light up one by one.
 import { DoubleSide, Euler, Matrix4, Quaternion, Scene, Vector3, type Texture, type WebGLRenderer } from 'three';
 import { mergePieces, Pose } from './batch';
 import { Backdrop, hash, loadPhoto, openings, PhotoPieces, pickPiece, ramp, smooth } from './photo';
 import { buildPieces, type PieceData } from './pieces';
-import { CROPS, facing, fitToPhoto, photoBox, photoMatrix, porchCover, refCamera, SUN } from './plate';
+import { CROPS, facing, fitToPhoto, photoBox, photoMatrix, refCamera, SUN } from './plate';
+import { OUT, porchCover, porchGeometry, PorchShadow, SIDE } from './porch';
 import type { Act } from './stage';
 
 export interface HeroPhotos {
@@ -13,16 +14,19 @@ export interface HeroPhotos {
   ghost: string;
   house: string;
   night: string;
+  /** The front wall before the porch goes on (left half) and the porch by itself (right half). */
+  door: string;
 }
 /** The scroll through the scene, 0 to 1: when the cover goes on and when night falls. */
 export const CLADDING = [0.12, 0.62] as const;
 export const NIGHTFALL = [0.7, 0.96] as const;
-/** Within the cladding: how long one panel is in the air, when the last one lands, when the front wall sets off. */
+/** Within the cladding: how long one panel is in the air, when the last one lands, when the porch sets off. */
 const FLIGHT = 0.21;
 const LAST = 0.86;
-const WALL = 0.76;
+const PORCH = 0.8;
+/** Where the panels find their photo. */
+const [HOUSE, WALL, DOOR] = [0, 2, 3];
 const CEILING = 2; // height that no flying panel passes, in sphere radii
-const Y = new Vector3(0, 1, 0);
 const ONE = new Vector3(1, 1, 1);
 
 export class HeroAct implements Act {
@@ -36,16 +40,16 @@ export class HeroAct implements Act {
   private poseFrames = new Pose(105);
   private posePanels = new Pose(105);
   private poseHoles = new Pose(105);
-  private poseSeal = new Pose(105);
+  private posePorch = new Pose(1);
   private frames: PhotoPieces;
   private panels: PhotoPieces;
   private holes: PhotoPieces;
-  private seal: PhotoPieces; // travels right behind the front wall and closes its joints
+  private porch: PhotoPieces;
+  private shadow = new PorchShadow();
   private backdrop = new Backdrop();
   private rest: Matrix4[];
   private order: number[]; // place in the building order, 0 to 1
-  private wall: boolean[]; // part of the front wall, the one with the door
-  private hinge = new Vector3(); // the middle of that wall
+  private wall: boolean[]; // the porch ends up in front of it
   private glass: boolean[];
   private front: boolean[]; // faces the camera
   private slim: boolean[]; // faces the camera, but so nearly edge on that its part of the photo is a smear
@@ -76,9 +80,7 @@ export class HeroAct implements Act {
     this.slim = towards.map((c) => c > 0 && c < 0.42);
     this.glass = g.map((p) => p.corners.some((c) => Math.abs(c[1] - 0.63) < 0.02 && Math.hypot(c[0], c[2]) > 0.8 && isPentagon(c)));
     const cover = porchCover(g);
-    this.wall = cover.map((share) => share > 0.025);
-    const wall = g.filter((_, i) => this.wall[i]);
-    for (const p of wall) this.hinge.add(new Vector3(...p.centroid).divideScalar(wall.length));
+    this.wall = cover.map((share) => share > 0);
     // A panel whose own part of the photo can't be read from where it flies wears that of one that can.
     const clear = g.filter((_, i) => towards[i] > 0.8 && cover[i] < 0.02);
     const standIn = g.map((_, i) => {
@@ -88,10 +90,11 @@ export class HeroAct implements Act {
     this.sunny = g.map((p, i) => new Vector3(...(this.front[i] && !this.slim[i] ? p : g[standIn[i]]).normal).dot(SUN));
     this.loose = g.map((_, i) => new Quaternion().setFromEuler(new Euler((hash(i, 1) - 0.5) * 1.1, (hash(i, 2) - 0.5) * 1.3, (hash(i, 3) - 0.5) * 2.6)));
     this.frames = new PhotoPieces(mergePieces(g, (p) => p.frame), this.poseFrames, photo, DoubleSide);
-    this.panels = new PhotoPieces(mergePieces(g, (p) => p.panel, standIn), this.posePanels, photo.clone());
+    this.panels = new PhotoPieces(mergePieces(g, (p) => p.panel, standIn, this.glass), this.posePanels, photo.clone());
+    this.panels.material.transparent = true; // the panes, while they are in the air
     this.holes = openings(g, this.poseHoles, photo.clone());
-    this.seal = openings(g, this.poseSeal, photo.clone());
-    this.scene.add(this.backdrop, this.holes, this.seal, this.frames, this.panels);
+    this.porch = new PhotoPieces(porchGeometry(), this.posePorch, photo.clone());
+    this.scene.add(this.backdrop, this.holes, this.shadow, this.frames, this.porch, this.panels);
     // Ring by ring from the deck, sweeping round each ring towards the viewer.
     this.order = g.map((p) => {
       const ring = g.filter((q) => q.ring === p.ring);
@@ -100,18 +103,19 @@ export class HeroAct implements Act {
       const before = g.filter((q) => q.ring < p.ring).length;
       return (before + rank) / 105;
     });
-    for (let i = 0; i < 105; i++) {
-      this.poseHoles.setMatrix(i, this.rest[i]);
-      this.poseSeal.setMatrix(i, new Matrix4().makeScale(0, 0, 0));
-      this.poseSeal.setState(i, 0, 1, 0, 1, 0);
-    }
+    for (let i = 0; i < 105; i++) this.poseHoles.setMatrix(i, this.rest[i]);
+    this.posePorch.setState(0, 0, DOOR, DOOR, 1, 0);
   }
 
   /** The two photos needed at rest come first; the rest can follow later. */
   async load(urls: HeroPhotos) {
     const crop = this.tall() ? CROPS.tall : CROPS.wide;
     const m = photoMatrix(crop);
-    for (const layer of [this.frames, this.panels, this.holes, this.seal]) layer.setPhoto(m);
+    for (const layer of [this.frames, this.panels, this.holes, this.porch]) {
+      layer.setPhoto(m);
+      layer.setPart(WALL, crop, CROPS.door, 0);
+      layer.setPart(DOOR, crop, CROPS.door, 1);
+    }
     const get = async (k: keyof HeroPhotos) => (this.photos[k] = await loadPhoto(urls[k]));
     const [frame, ghost] = await Promise.all([get('frame'), get('ghost')]);
     this.frames.setSource(0, frame);
@@ -120,10 +124,14 @@ export class HeroAct implements Act {
     this.backdrop.set('A', ghost);
     this.ready = true;
     this.dirty = true;
-    const [house, night] = await Promise.all([get('house'), get('night')]);
-    this.panels.setSource(0, house, night);
+    const [house, night, door] = await Promise.all([get('house'), get('night'), get('door')]);
+    for (const layer of [this.panels, this.porch]) {
+      layer.setSource(HOUSE, house, night);
+      layer.setSource(WALL, door);
+      layer.setSource(DOOR, door);
+    }
     this.holes.setSource(1, house, night);
-    this.seal.setSource(1, house, night);
+    this.holes.setSource(WALL, door);
     this.backdrop.set('B', house, night);
     this.dirty = true;
   }
@@ -199,7 +207,6 @@ export class HeroAct implements Act {
     const scale = new Vector3();
     const n = new Vector3();
     const eye = new Vector3();
-    const wall = this.carryWall(ramp(WALL, 1, clad));
     const seated = clad >= 1;
     let locked = 0;
     for (let i = 0; i < 105; i++) {
@@ -214,10 +221,10 @@ export class HeroAct implements Act {
         if (t > 0 && t < 0.7) out += Math.sin((t / 0.7) * Math.PI) * 0.05 * this.strength;
       }
       const start = this.order[i] * (LAST - FLIGHT);
-      const t = this.wall[i] ? ramp(WALL, 1, clad) : ramp(start, start + FLIGHT, clad);
+      const t = ramp(start, start + FLIGHT, clad);
       const home = t >= 1;
       // Behind a panel that is home the whole triangle shows the finished house, so no joint glints through.
-      this.poseHoles.setState(i, 0, home && this.front[i] ? 1 : 0, 0, 1, 0);
+      this.poseHoles.setState(i, 0, home && this.front[i] ? (this.wall[i] ? WALL : 1) : 0, 0, 1, 0);
       m.copy(rest);
       m.elements[12] += n.x * out;
       m.elements[13] += n.y * out;
@@ -228,8 +235,10 @@ export class HeroAct implements Act {
       this.poseFrames.setState(i, 1, 0, 0, 0, 0);
 
       // Cover panel: flies in with its outside to the camera, turns over into place and clicks into its frame.
-      let light = this.front[i] ? 1 : 0.72; // the far side is seen from inside, in the shade
+      // The far side is seen from inside: in the shade, but for the walls that the low sun reaches.
+      let light = this.front[i] ? 1 : 0.8 + 0.3 * Math.max(0, -n.dot(SUN));
       let other = this.front[i] ? 0 : 1;
+      let clear = this.front[i] ? 0 : 1; // how far you can see through a pane
       if (t <= 0) {
         this.posePanels.setMatrix(i, m.makeScale(0, 0, 0));
       } else if (home) {
@@ -237,9 +246,6 @@ export class HeroAct implements Act {
         if (seated && !this.front[i]) m.makeScale(0, 0, 0);
         else m.copy(rest);
         this.posePanels.setMatrix(i, m);
-      } else if (this.wall[i]) {
-        this.posePanels.setMatrix(i, m.multiplyMatrices(wall, rest));
-        this.poseSeal.setMatrix(i, m);
       } else {
         const away = Math.pow(1 - t, 3);
         const press = t > 0.86 ? Math.sin(((t - 0.86) / 0.14) * Math.PI) * 0.012 : 0;
@@ -259,32 +265,41 @@ export class HeroAct implements Act {
         // Sun on whichever side shows, going over to how the photo has it as the panel settles.
         n.set(0, 0, 1).applyQuaternion(q);
         const outside = n.dot(eye.copy(this.camera.position).sub(pos)) > 0;
-        const sun = outside ? 1.06 + (n.dot(SUN) - this.sunny[i]) * 0.4 : 0.9 - n.dot(SUN) * 0.34;
-        light += (Math.min(1.35, Math.max(0.74, sun)) - light) * (1 - smooth(0.78, 1, t));
+        const sun = outside ? 1.06 + (n.dot(SUN) - this.sunny[i]) * 0.4 : 0.94 - n.dot(SUN) * 0.3;
+        light += (Math.min(1.35, Math.max(0.78, sun)) - light) * (1 - smooth(0.78, 1, t));
         if (this.slim[i]) other = 1 - smooth(0.86, 0.98, t);
+        if (this.front[i]) clear = 1 - smooth(0.84, 1, t);
       }
       const lamp = this.glass[i] ? smooth(0.38 + hash(i, 6) * 0.45, 0.46 + hash(i, 6) * 0.45, night) : dusk;
-      this.posePanels.setState(i, 0, 0, this.glass[i] ? 1 : -1, light, 0);
+      this.posePanels.setState(i, 0, this.wall[i] ? WALL : HOUSE, this.glass[i] ? 1 : -1, light, this.glass[i] ? -clear : 0);
       this.posePanels.setState(i, 1, lamp, this.glass[i] ? dusk : 0, other, this.glass[i] ? 0.09 : 0);
     }
     this.holes.visible = clad < 1;
     this.frames.visible = clad < 1;
-    this.seal.visible = clad > WALL && clad < 1;
-    // Once only the front wall is missing, the finished house's shadow fades in on the ground. The hairline of trim
-    // around the roof comes at once: half faded it would read as a grey outline against the sky.
-    this.backdrop.blend(smooth(LAST, 1, clad), dusk, clad < LAST ? 0 : 1);
+    this.dock(ramp(PORCH, 1, clad));
+    const settled = smooth(0.95, 1, clad);
+    this.panels.settle(settled);
+    this.porch.settle(settled);
+    // With the porch in its place, the finished house's shadow fades in on the ground. The hairline of trim
+    // around the roof comes as soon as the last panel is on: half faded it would read as a grey outline against the sky.
+    this.backdrop.blend(settled, dusk, clad < LAST ? 0 : 1);
     this.onCount(locked);
   }
 
-  /** The front wall with its door is carried in from the right in one piece, turning to line up. */
-  private carryWall(t: number) {
-    const away = Math.pow(1 - t, 3);
-    const press = t > 0.86 ? Math.sin(((t - 0.86) / 0.14) * Math.PI) * 0.01 : 0;
-    const { x, y, z } = this.hinge;
-    return new Matrix4()
-      .makeTranslation(x + away * 2.3, y + away * 0.16, z + away * 0.5 + press)
-      .multiply(new Matrix4().makeRotationAxis(Y, -away * 0.7))
-      .multiply(new Matrix4().makeTranslation(-x, -y, -z));
+  /** The porch comes in from the right, lines up with the door's place in the wall, slides home and clicks. */
+  private dock(t: number) {
+    this.porch.visible = t > 0 && t < 1;
+    const aside = Math.pow(1 - ramp(0, 0.74, t), 2.6);
+    const ahead = 1 - smooth(0.42, 0.94, t);
+    const press = t > 0.92 ? Math.sin(((t - 0.92) / 0.08) * Math.PI) * 0.008 : 0;
+    const up = 0.09 * smooth(0, 0.5, ahead) * (0.5 + 0.5 * aside) + 0.12 * aside;
+    const by = new Vector3().addScaledVector(SIDE, aside * 2.3).addScaledVector(OUT, ahead * 0.44 - press);
+    const m = new Matrix4()
+      .makeTranslation(OUT.x + by.x, up, OUT.z + by.z)
+      .multiply(new Matrix4().makeRotationY(-aside * 0.16))
+      .multiply(new Matrix4().makeTranslation(-OUT.x, 0, -OUT.z));
+    this.posePorch.setMatrix(0, m);
+    this.shadow.place(by.x, by.z, this.porch.visible ? (1 - smooth(0.02, 0.2, up)) * (1 - smooth(0.96, 1, t)) : 0);
   }
 
   draw(renderer: WebGLRenderer) {

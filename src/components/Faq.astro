@@ -1,5 +1,6 @@
 ---
 import { t, type Lang } from '../i18n/ui';
+import { typeset } from '../lib/typeset';
 
 interface Props {
   lang: Lang;
@@ -16,7 +17,7 @@ const c = t(lang).faq;
         c.items.map((item) => (
           <details name="faq">
             <summary>{item.q}</summary>
-            <p>{item.a}</p>
+            <p set:html={typeset(item.a)} />
           </details>
         ))
       }

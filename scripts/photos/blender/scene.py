@@ -514,7 +514,7 @@ def house_mats():
     return g
 
 
-def skin(d, cover, solid_only=False, camera=None):
+def skin(d, cover, solid_only=False, camera=None, porch=True):
     """Cover the frames: 'osb' (shingles outside), 'cork', 'fabric', 'glass', or 'panes'
     (glass towards the camera, lined OSB behind: what one window looks into)."""
     m = house_mats()
@@ -537,7 +537,8 @@ def skin(d, cover, solid_only=False, camera=None):
         d.boards(pane, m['glass'], 'Panes')
     if cover == 'glass' or cover == 'panes':
         d.battens(pane, 0.062, 0.032, 0.018, m['trim'])
-    door(m)
+    if porch:
+        door(m)
 
 
 def shingle_mat():

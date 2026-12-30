@@ -1,4 +1,5 @@
 ---
+// After the quote form: the dome is whole, and what was chosen is said back. The form leaves it in this tab only.
 import Base from '../layouts/Base.astro';
 import MissingPiece from './MissingPiece.astro';
 import { t, paths, type Lang } from '../i18n/ui';
@@ -11,5 +12,55 @@ const c = t(lang).thanks;
 ---
 
 <Base lang={lang} page="thanks" title={`${c.title} | D’OME`} noindex>
-  <MissingPiece title={c.title} text={c.text} back={c.back} href={paths[lang].home} whole />
+  <MissingPiece title={c.title} text={c.text} back={c.back} href={paths[lang].home} whole>
+    <div slot="more" class="chosen" data-chosen hidden>
+      <h2>{c.chosen}</h2>
+      <dl></dl>
+    </div>
+  </MissingPiece>
 </Base>
+
+<script>
+  const box = document.querySelector<HTMLElement>('[data-chosen]')!;
+  try {
+    const { cover, chosen } = JSON.parse(sessionStorage.getItem('dome:request') ?? '{}') as { cover?: string; chosen?: [string, string][] };
+    for (const [label, value] of chosen ?? []) {
+      const row = document.createElement('div');
+      for (const [tag, text] of [['dt', label], ['dd', value]]) row.appendChild(document.createElement(tag)).textContent = text;
+      box.querySelector('dl')!.append(row);
+      box.hidden = false;
+    }
+    if (cover && ['osb', 'cork', 'fabric', 'glass'].includes(cover)) document.querySelector<SVGElement>('[data-dome]')!.dataset.cover = cover;
+  } catch {
+    // Storage is off, or holds something else: a plain thank you.
+  }
+</script>
+
+<style>
+  .chosen {
+    width: min(100%, 30rem);
+    margin-top: 0.5rem;
+  }
+  h2 {
+    font-size: var(--step-0);
+    letter-spacing: 0;
+  }
+  dl {
+    margin: 0.6rem 0 0;
+    border-top: 1px solid var(--line);
+  }
+  dl :global(div) {
+    display: grid;
+    grid-template-columns: 9rem minmax(0, 1fr);
+    gap: 1rem;
+    padding-block: 0.6rem;
+    border-bottom: 1px solid var(--line);
+  }
+  dl :global(dt) {
+    color: var(--muted);
+  }
+  dl :global(dd) {
+    margin: 0;
+    font-weight: 650;
+  }
+</style>

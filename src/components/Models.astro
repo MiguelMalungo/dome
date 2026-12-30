@@ -24,6 +24,22 @@ const rim = (() => {
   for (const f of facets('top')) if (f.ring === 1) for (const [x, y] of f.points) if (Math.hypot(x, y) > 0.975 && Math.hypot(x, y) < 0.99) pts.set(`${x.toFixed(3)},${y.toFixed(3)}`, [x, y]);
   return [...pts.values()].sort((a, b) => Math.atan2(a[1], a[0]) - Math.atan2(b[1], b[0]));
 })();
+/** The outside wall, open where the door is, and how far the door sits from the middle. In metres; the door is at the bottom. */
+const DOOR = 0.9;
+const outside = (radius: number) => {
+  const pts = rim.map(([x, y]) => [x * radius, y * radius]);
+  const at = (x: number) => {
+    for (let i = 0; i < pts.length; i++) {
+      const [a, b] = [pts[i], pts[(i + 1) % pts.length]];
+      if (a[1] > 0 && b[1] > 0 && (a[0] - x) * (b[0] - x) <= 0) return a[1] + ((x - a[0]) / (b[0] - a[0])) * (b[1] - a[1]);
+    }
+    return radius;
+  };
+  const from = (p: number[]) => (Math.PI / 2 - Math.atan2(p[1], p[0]) + 2 * Math.PI) % (2 * Math.PI); // right of the door first, once round
+  const rest = pts.filter(([x, y]) => y < 0 || Math.abs(x) > DOOR / 2).sort((a, b) => from(a) - from(b));
+  const y = at(-DOOR / 2);
+  return { wall: `M${[[DOOR / 2, at(DOOR / 2)], ...rest, [-DOOR / 2, y]].map((p) => p.map((v) => v.toFixed(3)).join(' ')).join('L')}`, y };
+};
 const ring = (scale: number) => `M${rim.map((p) => p.map((v) => (v * scale).toFixed(1)).join(' ')).join('L')}Z`;
 const person = PERSON.body.map(([x, y]) => `${(x * M).toFixed(1)},${(-y * M).toFixed(1)}`).join(' ');
 /** Both drawings start exactly at the dome's left edge, so that dome, name, figures and plan share one line. */
@@ -49,6 +65,7 @@ const widths = models.map((m, i) => m.diameter + (i === models.length - 1 ? LAST
         const W = widths[i] * M;
         const H = m.height * M + 16;
         const plan = plans[m.id];
+        const { wall, y: sill } = outside(R / M);
         const y0 = top * R - WALL / 2;
         return (
           <li class="model" style={`--w:${widths[i]};--d:${m.diameter}`}>
@@ -78,18 +95,14 @@ const widths = models.map((m, i) => m.diameter + (i === models.length - 1 ? LAST
                   <dd>{num(m.height)} m</dd>
                 </div>
               </dl>
-              <a class="btn" href="#orcamento" data-model={m.id}>
-                <span>
-                  {c.cta}
-                  <span class="visually-hidden">{item.name}</span>
-                </span>
-              </a>
+              <a class="btn" href="#orcamento" data-model={m.id}>{c.cta.replace('{name}', item.name)}</a>
             </div>
-            <svg class="plan" viewBox={`${(left.plan * R - WALL / 2).toFixed(1)} ${y0.toFixed(1)} ${W} ${(m.diameter / 2 + 0.6) * M - y0}`} role="img" aria-label={item.plan}>
-              <path class="wall" d={ring(R)} />
+            <svg class="plan" viewBox={`${(left.plan * R - WALL / 2).toFixed(1)} ${y0.toFixed(1)} ${W} ${(m.diameter / 2 + 1) * M - y0}`} role="img" aria-label={item.plan}>
+              <path class="ground" d={ring(R)} />
               <g transform={`scale(${M})`}>
-                <path class="door" d={`M-0.45 ${m.diameter / 2 - 0.09}H0.45`} />
-                <path class="thin" d={`M-0.45 ${m.diameter / 2}v0.55M-0.45 ${m.diameter / 2 + 0.55}A0.55 0.55 0 0 0 0.1 ${m.diameter / 2}`} />
+                <path class="wall" d={wall} />
+                <path class="thin" d={`M${-DOOR / 2} ${sill}H${DOOR / 2}M${-DOOR / 2} ${sill + DOOR}A${DOOR} ${DOOR} 0 0 0 ${DOOR / 2} ${sill}`} />
+                <rect class="leaf" x={-DOOR / 2} y={sill} width="0.06" height={DOOR} />
                 {plan.shapes.map((s) =>
                   s.k === 'rect' ? (
                     <rect class="thin" x={s.x} y={s.y} width={s.w} height={s.h} rx={s.r} transform={s.turn ? `rotate(${s.turn} ${s.x + s.w / 2} ${s.y + s.h / 2})` : undefined} />
@@ -226,15 +239,17 @@ const widths = models.map((m, i) => m.diameter + (i === models.length - 1 ? LAST
   .plan {
     align-self: start;
   }
-  .wall {
+  .ground {
     fill: var(--white);
+  }
+  .plan .wall {
+    fill: none;
     stroke: var(--ink);
-    stroke-width: 18; /* WALL */
+    stroke-width: 0.18; /* WALL */
     stroke-linejoin: miter;
   }
-  .plan .door {
-    stroke: var(--white);
-    stroke-width: 0.24;
+  .leaf {
+    fill: var(--ink);
   }
   .plan .inner {
     fill: none;
@@ -276,7 +291,8 @@ const widths = models.map((m, i) => m.diameter + (i === models.length - 1 ? LAST
   }
   @media (max-width: 1200px) {
     .data .btn {
-      padding-inline: 1em;
+      --end: 1em;
+      padding-inline: 1em var(--end);
       gap: 0.8em;
     }
   }

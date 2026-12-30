@@ -1,7 +1,8 @@
 ---
 import { business, models } from '../config';
 import { t, paths, type Lang } from '../i18n/ui';
-import { facets, path } from '../lib/drawing';
+import { facets, outline, path } from '../lib/drawing';
+import { typeset } from '../lib/typeset';
 
 interface Props {
   lang: Lang;
@@ -14,14 +15,12 @@ const action = business.formAction || paths[lang].thanks;
 const next = new URL(paths[lang].thanks, Astro.site ?? Astro.url).href;
 const netlifyAttrs = useNetlify ? { 'data-netlify': 'true', 'netlify-honeypot': 'company' } : {};
 const dome = facets('front');
-// Words with a hyphen ("Conte-nos") never break.
-const title = c.title.replace(/\S+-\S+/g, '<span class="whole">$&</span>');
 ---
 
 <section class="section quote" id="orcamento">
   <div class="wrap grid">
     <div class="intro">
-      <h2 set:html={title} />
+      <h2 set:html={typeset(c.title)} />
       <p class="lead">{c.lead}</p>
       {
         business.email && (
@@ -68,7 +67,14 @@ const title = c.title.replace(/\S+-\S+/g, '<span class="whole">$&</span>');
         }
         <label class="size">
           <input type="radio" name="model" value="" checked />
-          <span>{c.unsure}</span>
+          <span>
+            <svg viewBox="-104 -122 208 124" style="--d:8" aria-hidden="true">
+              {[...models].sort((a, b) => b.diameter - a.diameter).map((m) => (
+                <path d={outline((m.diameter / 8) * 100)} />
+              ))}
+            </svg>
+            {c.unsure}
+          </span>
         </label>
       </fieldset>
 
@@ -133,7 +139,7 @@ const title = c.title.replace(/\S+-\S+/g, '<span class="whole">$&</span>');
         </label>
         <a class="policy" href={paths[lang].privacy}>{all.privacy.title}</a>
         <em class="error" id="err-consent"></em>
-        <button class="btn" type="submit">{c.submit}</button>
+        <button class="btn btn--on" type="submit">{c.submit}</button>
       </div>
     </form>
   </div>
@@ -192,9 +198,24 @@ const title = c.title.replace(/\S+-\S+/g, '<span class="whole">$&</span>');
   }
   form.addEventListener('submit', (e) => {
     const wrong = required.filter((input) => !check(input));
-    if (!wrong.length) return;
-    e.preventDefault();
-    wrong[0].focus();
+    if (wrong.length) {
+      e.preventDefault();
+      wrong[0].focus();
+      return;
+    }
+    // What was chosen, never who asked, comes back on the thank-you page (ThanksPage.astro). It stays in this tab.
+    const chosen = [...form.querySelectorAll('fieldset')].flatMap((set) => {
+      const input = set.querySelector<HTMLInputElement>('input[type="radio"]:checked');
+      if (!input?.value) return [];
+      const own = input.name === 'cover' && config.value;
+      return [[set.querySelector('legend')!.textContent, own || input.nextElementSibling!.textContent!.trim()]];
+    });
+    try {
+      const cover = form.querySelector<HTMLInputElement>('input[name="cover"]:checked')?.value;
+      sessionStorage.setItem('dome:request', JSON.stringify({ cover, chosen }));
+    } catch {
+      // Storage is off: the page simply says thank you.
+    }
   });
 </script>
 
@@ -225,9 +246,6 @@ const title = c.title.replace(/\S+-\S+/g, '<span class="whole">$&</span>');
   }
   h2 {
     font-size: calc(var(--step-4) * 0.92); /* three lines in both languages */
-  }
-  h2 :global(.whole) {
-    white-space: nowrap;
   }
   .intro a {
     display: inline-block;
@@ -449,7 +467,8 @@ const title = c.title.replace(/\S+-\S+/g, '<span class="whole">$&</span>');
   .end .btn {
     margin-top: 0.6rem;
     min-height: 4rem;
-    padding-inline: 1.7rem 1.5rem;
+    --end: 1.5rem;
+    padding-inline: 1.7rem var(--end);
     font-size: 1.1875rem;
   }
   @media (max-width: 900px) {

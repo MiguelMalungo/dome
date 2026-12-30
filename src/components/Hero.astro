@@ -11,9 +11,12 @@ const { lang } = Astro.props;
 const c = t(lang).hero;
 const WIDE = [1600, 2400] as const;
 const SHOTS = { frame: 'hero-frame', ghost: 'hero-frame-ghost', house: 'hero-osb', night: 'hero-osb-night' };
-// Every size and format of the four photos, so the 3D can load the set the browser chose for the <img>.
+// Every size and format of the photos, so the 3D can load the set the browser chose for the <img>.
 const sets = ['tall-900', ...WIDE.map((w) => `wide-${w}`)].flatMap((size) =>
-  FORMATS.map((f) => Object.fromEntries(Object.entries(SHOTS).map(([k, name]) => [k, plate(`${name}-${size}`, f)]))),
+  FORMATS.map((f) => ({
+    ...Object.fromEntries(Object.entries(SHOTS).map(([k, name]) => [k, plate(`${name}-${size}`, f)])),
+    door: plate(size === 'wide-2400' ? 'hero-door-1296' : 'hero-door-972', f),
+  })),
 );
 const wideSizes = 'max(100vw, 145vh)';
 ---
@@ -213,24 +216,24 @@ const wideSizes = 'max(100vw, 145vh)';
     .actions {
       grid-area: 4 / 1 / 5 / -1;
       margin: 18px var(--gutter) 22px;
-      display: grid;
-      grid-template-columns: 1fr 1fr;
+      flex-wrap: nowrap;
       --focus: var(--ochre);
     }
+    /* Each as wide as its words need, and the rest of the row shared: the same air in both. */
     .actions .btn {
+      --end: 0.8rem;
+      flex: 1 1 auto;
       justify-content: space-between;
-      padding-inline: 0.9rem 0.8rem;
+      padding-inline: 0.9rem var(--end);
       gap: 0.4em;
       font-size: 1rem;
       font-stretch: 96%;
       white-space: nowrap;
       --btn: var(--paper);
-      --btn-hover: #ffffff;
       --btn-text: var(--ink);
     }
     .actions .btn--light {
       --btn: var(--ink-2);
-      --btn-hover: #386652;
       --btn-text: var(--paper);
     }
     .after {
@@ -286,6 +289,19 @@ const wideSizes = 'max(100vw, 145vh)';
   .caption {
     transition: color 0.8s;
   }
+  /* The evening sky is too light for the light words of the header: it darkens behind them. */
+  :global(.stage) .stage::after {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto;
+    height: calc(var(--header) * 2.2);
+    background: linear-gradient(rgb(20 42 34 / 0.84), rgb(20 42 34 / 0.72) 32%, rgb(20 42 34 / 0.32) 66%, rgb(20 42 34 / 0));
+    opacity: 0;
+    transition: opacity 0.8s;
+  }
+  :global(.stage) .hero[data-step='3'] .stage::after {
+    opacity: 1;
+  }
 
   /* Text is uncovered and covered along the slope of a triangle's side. */
   :global(.stage) .cut {
@@ -324,7 +340,7 @@ const wideSizes = 'max(100vw, 145vh)';
       opacity 0.45s,
       visibility 0.45s;
   }
-  :global(.stage) .hero:not([data-step='0']) .intro,
+  :global(.stage) .hero:is([data-step='1'], [data-step='2'], [data-step='3']) .intro,
   :global(.stage) .hero:is([data-step='1'], [data-step='2']) .actions {
     opacity: 0;
     visibility: hidden;
@@ -337,12 +353,10 @@ const wideSizes = 'max(100vw, 145vh)';
   @media (min-aspect-ratio: 4/5) {
     :global(.stage) .hero[data-step='3'] .actions .btn {
       --btn: var(--paper);
-      --btn-hover: #ffffff;
       --btn-text: var(--ink);
     }
     :global(.stage) .hero[data-step='3'] .actions .btn--light {
       --btn: var(--ink-2);
-      --btn-hover: #386652;
       --btn-text: var(--paper);
     }
   }
@@ -379,6 +393,12 @@ const wideSizes = 'max(100vw, 145vh)';
     visibility: hidden;
   }
   @media (max-aspect-ratio: 4/5) {
+    /* On the solid ground below the photo the words come back with the buttons. */
+    :global(.stage) .hero[data-step='3'] .intro {
+      opacity: 1;
+      visibility: visible;
+      transition-delay: 0.5s;
+    }
     :global(.stage) .count {
       grid-area: 3 / 1 / 5 / -1;
       align-self: center;

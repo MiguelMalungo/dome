@@ -1,6 +1,6 @@
 // Builds one timber frame and one cover panel per face, in the face's own plane:
 // x runs along the base edge, y points at the apex, z points out of the dome.
-// Plain arrays only, so the same pieces also feed the Blender renders (scripts/photos/render.py).
+// Plain arrays only, so the same pieces also feed the Blender renders (scripts/photos/blender/export-pieces.mjs).
 import { CENTRE, domeFaces, type FaceType, type Vec3 } from './geometry';
 
 export interface Mesh {
@@ -35,8 +35,8 @@ export interface PieceData {
 }
 
 export const DEPTH = 0.046; // frame depth in sphere radii (≈ 14 cm on the D’OME 6)
-const MEMBER = 0.022; // frame member width (≈ 7 cm)
-const GAP = 0.0012; // hairline between neighbouring frames
+export const MEMBER = 0.022; // frame member width (≈ 7 cm)
+export const GAP = 0.0012; // hairline between neighbouring frames
 const TAPER = 0.0046; // the sides lean in so neighbours meet flush at the dome's angle
 const CHAMFER = 0.0022;
 export const PANEL = 0.011; // cover thickness

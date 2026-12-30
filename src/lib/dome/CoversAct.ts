@@ -5,7 +5,8 @@ import { mergePieces, Pose } from './batch';
 import { isPentagon } from './HeroAct';
 import { Backdrop, hash, loadPhoto, openings, PhotoPieces, pickPiece, smooth } from './photo';
 import { buildPieces, FLIP_Z, type PieceData } from './pieces';
-import { CROPS, facing, fitToPhoto, photoBox, photoMatrix, porchCover, refCamera, SUN } from './plate';
+import { CROPS, facing, fitToPhoto, photoBox, photoMatrix, refCamera, SUN } from './plate';
+import { porchCover } from './porch';
 import type { Act } from './stage';
 
 export const COVERS = ['osb', 'cork', 'fabric', 'glass'] as const;

@@ -17,7 +17,7 @@ const browser = await chromium.launch({ channel: 'chromium', args: ['--use-angle
 async function open(host, w, h) {
   const page = await browser.newPage({ viewport: { width: w, height: h } });
   await page.goto(url, { waitUntil: 'load' });
-  await page.addStyleTag({ content: `${host}{--room:1!important}` }); // the drawing may use the whole frame
+  await page.addStyleTag({ content: `${host}{--room:1!important;--head:0!important}` }); // the drawing may use the whole frame
   await page.evaluate((s) => document.querySelector(s).scrollIntoView(), host);
   await page.waitForSelector(`${host}.has-canvas`, { state: 'attached', timeout: 60_000 });
   await page.addStyleTag({

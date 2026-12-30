@@ -1,5 +1,6 @@
 ---
 import Logo from './Logo.astro';
+import { business } from '../config';
 import { t, paths, pathOf, type Lang, type Page } from '../i18n/ui';
 
 interface Props {
@@ -46,7 +47,10 @@ const href = (id: string) => (page === 'home' ? `#${id}` : `${home}#${id}`);
       <ul>
         {links.map(([id, label]) => <li><a href={href(id)}>{label}</a></li>)}
       </ul>
-      <a class="btn btn--ochre" href={href('orcamento')}>{c.nav.quote}</a>
+      <div class="ask">
+        <a class="btn btn--ochre" href={href('orcamento')}>{c.nav.quote}</a>
+        {business.email && <a class="mail" href={`mailto:${business.email}`}>{business.email}</a>}
+      </div>
     </nav>
   </details>
 </header>
@@ -82,6 +86,23 @@ const href = (id: string) => (page === 'home' ? `#${id}` : `${home}#${id}`);
     { rootMargin: '0px 0px -99% 0px' },
   );
   document.querySelectorAll('[data-ground="white"]').forEach((s) => watch.observe(s));
+
+  // Where the page is: the menu keeps the section that crosses the upper part of the window underlined.
+  const parts = [...document.querySelectorAll<HTMLElement>('main > section:is([id], [data-part])')];
+  const entries = [...header.querySelectorAll<HTMLAnchorElement>('nav a[href^="#"]')];
+  const here = new Set<HTMLElement>();
+  const place = new IntersectionObserver(
+    (seen) => {
+      for (const e of seen) here[e.isIntersecting ? 'add' : 'delete'](e.target as HTMLElement);
+      const at = [...here].map((s) => `#${s.dataset.part ?? s.id}`);
+      for (const a of entries) {
+        if (at.includes(a.hash)) a.setAttribute('aria-current', 'location');
+        else a.removeAttribute('aria-current');
+      }
+    },
+    { rootMargin: '-35% 0px -65% 0px' },
+  );
+  parts.forEach((s) => place.observe(s));
 
   menu.addEventListener('toggle', () => document.documentElement.classList.toggle('menu-open', menu.open));
   menu.querySelectorAll('a').forEach((a) => a.addEventListener('click', () => (menu.open = false)));
@@ -131,7 +152,6 @@ const href = (id: string) => (page === 'home' ? `#${id}` : `${home}#${id}`);
     color: var(--paper);
     --focus: var(--ochre);
     --btn: var(--paper);
-    --btn-hover: #ffffff;
     --btn-text: var(--ink);
   }
   .brand {
@@ -184,6 +204,7 @@ const href = (id: string) => (page === 'home' ? `#${id}` : `${home}#${id}`);
   }
   .nav a:hover,
   .nav a:focus-visible,
+  .nav a[aria-current],
   .lang:hover > span,
   .lang:focus-visible > span {
     background-size: 100% 2px;
@@ -193,6 +214,7 @@ const href = (id: string) => (page === 'home' ? `#${id}` : `${home}#${id}`);
     justify-items: center;
   }
   .cta {
+    --end: 1rem;
     min-height: 44px;
     padding-block: 0.3rem;
     font-size: 1rem;
@@ -220,39 +242,118 @@ const href = (id: string) => (page === 'home' ? `#${id}` : `${home}#${id}`);
   .menu[open] .close {
     display: block;
   }
-  .menu[open] summary {
-    position: relative;
-    z-index: 2;
-    color: var(--paper);
-    --focus: var(--ochre);
-  }
+  /* The contents page: it slides in behind the header, along the slope of a triangle's side. */
   .sheet {
+    --edge: 58vh;
     position: fixed;
     inset: 0;
-    z-index: 1;
+    z-index: -1;
     display: flex;
     flex-direction: column;
-    justify-content: space-between;
-    align-items: flex-start;
-    gap: 32px;
-    padding: calc(var(--header) + 24px) var(--gutter) 32px;
-    overflow-y: auto;
+    padding-top: var(--header);
     background: var(--deep);
     color: var(--paper);
     --focus: var(--ochre);
+    clip-path: polygon(100% 0, calc(100% + var(--edge)) 0, calc(100% + var(--edge)) 100%, calc(100% + var(--edge)) 100%);
+    transition: clip-path 0.55s var(--glide);
+  }
+  .menu[open] .sheet {
+    clip-path: polygon(calc(0% - var(--edge)) 0, calc(100% + var(--edge)) 0, calc(100% + var(--edge)) 100%, 0 100%);
+    @starting-style {
+      clip-path: polygon(100% 0, calc(100% + var(--edge)) 0, calc(100% + var(--edge)) 100%, calc(100% + var(--edge)) 100%);
+    }
+  }
+  .menu::details-content {
+    transition: content-visibility 0.55s allow-discrete; /* stays until it has slid out again */
+  }
+  .site-header:has(.menu[open]) {
+    color: var(--paper);
+    --focus: var(--ochre);
+    transition-duration: 0.5s, 0.4s, 0.25s;
+  }
+  .site-header:has(.menu[open]) .cta {
+    visibility: hidden; /* the sheet has its own */
+  }
+  .sheet ul {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    padding-inline: var(--gutter);
+  }
+  .sheet li {
+    flex: 1 0 3.25rem;
+    display: grid;
+    max-height: 7rem;
+    border-bottom: 1px solid rgba(242, 243, 239, 0.22);
   }
   .sheet li a {
-    display: block;
-    padding-block: 0.18em;
-    font-size: clamp(1.75rem, 9.6vw, 3.5rem);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    font-size: clamp(1.625rem, min(8.4vw, 5.6svh), 3.5rem);
     font-weight: 800;
     font-stretch: 112%;
     letter-spacing: -0.03em;
     line-height: 1.05;
     text-decoration: none;
   }
-  .sheet li a:hover {
-    color: var(--ochre);
+  .sheet li a::after {
+    content: '';
+    flex: none;
+    width: 0.6em;
+    height: 0.52em;
+    background: rgba(242, 243, 239, 0.26);
+    clip-path: var(--tri);
+    transition:
+      transform 0.55s var(--lock),
+      background-color 0.2s;
+  }
+  .sheet li a:is(:hover, :focus-visible, :active, [aria-current])::after {
+    background: var(--ochre);
+  }
+  .sheet li a:is(:hover, :focus-visible, :active)::after {
+    transform: rotateX(180deg) scale(1.2);
+  }
+  .ask {
+    display: grid;
+    gap: 6px;
+    padding: 24px var(--gutter) max(14px, env(safe-area-inset-bottom));
+  }
+  .ask .btn {
+    justify-content: space-between;
+    font-size: 1.1875rem;
+  }
+  .mail {
+    display: grid;
+    align-items: center;
+    justify-self: start;
+    min-height: 44px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+  /* Phones on their side: two columns of three. */
+  @media (max-height: 500px) {
+    .sheet ul {
+      display: grid;
+      grid-template: repeat(3, 1fr) / 1fr 1fr;
+      grid-auto-flow: column;
+      column-gap: 32px;
+    }
+    .sheet li a {
+      font-size: 1.625rem;
+    }
+    .ask {
+      grid-template-columns: auto auto;
+      align-items: center;
+      justify-content: space-between;
+      padding-top: 14px;
+    }
+    .ask .btn {
+      min-height: 2.75rem;
+      font-size: 1.0625rem;
+    }
   }
 
   @media (max-width: 1100px) {

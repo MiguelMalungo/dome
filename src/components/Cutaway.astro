@@ -1,0 +1,353 @@
+---
+// Five points on one drawing: the forest the timber comes from, the house half open and half clad, and the ground it
+// stands on. True to scale (the D’OME 6, its deck, a 1.75 m person). On wide screens the notes stand above and below
+// their spot on three equal columns, each with a line that ends on it: the dome is turned and sized so that one joint of
+// the structure falls exactly on the second line, and the middle of a panel on the third. On small screens every note
+// brings its own detail of the drawing.
+import { t, type Lang } from '../i18n/ui';
+import { sphereRadius } from '../lib/dome/geometry';
+import { PERSON } from '../lib/dome/person';
+import { bolts, facets, frame, path, type Facet } from '../lib/drawing';
+import { typeset } from '../lib/typeset';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+const c = t(lang).sustainability;
+
+const W = 1360;
+const AXIS = W / 2;
+const COLUMN = W / 3;
+const TURN = 0.0908;
+const front = facets('front', TURN);
+const hub = front.flatMap((f) => f.points).reduce((a, b) => (Math.hypot(a[0] + 0.655, a[1] + 0.695) < Math.hypot(b[0] + 0.655, b[1] + 0.695) ? a : b));
+const R = (AXIS - COLUMN) / -hub[0]; // units per sphere radius
+const M = R / sphereRadius(6); // units per metre
+const DECK = 1.16 * R;
+const FLOOR = 28 + 1.18 * R; // the top of the deck
+const G = FLOOR + 0.42 * M; // the grass
+const DEPTH = 0.8 * M; // how far the screws go
+const H = G + DEPTH + 42;
+const n = (v: number) => +v.toFixed(1);
+
+const middle = (f: Facet) => (f.points[0][0] + f.points[1][0] + f.points[2][0]) / 3;
+const open = front.filter((f) => middle(f) < -0.02);
+/** The one panel still to come: it stands on the deck, to the right of the middle. */
+const last = front.find((f) => f.ring === 1 && f.type === 'A' && f.points.filter(([, y]) => y > -0.1).length === 2 && middle(f) > 0.4 && middle(f) < 0.65)!;
+const clad = front.filter((f) => !open.includes(f) && f !== last);
+const far = facets('back', TURN).filter((f) => middle(f) < 0.08);
+/** Its true shape (A: 1.26, 1.26 and 1.23 m), standing on the grass by the person. */
+const PANEL = { base: 1.23 * M, height: Math.sqrt(1.26 ** 2 - 0.615 ** 2) * M };
+
+const screws = [-5, -3, -1, 1, 3, 5].map((k) => AXIS + (k * (AXIS - COLUMN)) / 3);
+
+/** A pine of n rows: the same triangles, one more row for every size. */
+const pine = (rows: number, w: number, h: number) =>
+  [...Array(rows)].flatMap((_, r) =>
+    [...Array(2 * r + 1)].map((_, i) => {
+      const x = ((i - r) * w) / 2;
+      const y = (r - rows) * h;
+      const up = i % 2 === 0;
+      const lit = r === 0 ? 1 : 2 - Math.min(2, Math.floor((i / (2 * r + 0.001)) * 3)) - (up ? 0 : 1);
+      return { d: up ? `M${n(x)} ${n(y)}l${w / 2} ${h}h${-w}z` : `M${n(x)} ${n(y + h)}l${w / 2} ${-h}h${-w}z`, tone: Math.max(0, lit) };
+    }),
+  );
+const PINES = [
+  { id: 'p1', rows: 1, w: 36, h: 58, trunk: 15 },
+  { id: 'p2', rows: 2, w: 47, h: 82, trunk: 34 },
+  { id: 'p3', rows: 3, w: 47, h: 90, trunk: 50 },
+  { id: 'p4', rows: 4, w: 48, h: 98, trunk: 62 },
+];
+// [size, where]: a clearing, with the forest going on beyond the page on wide screens.
+const FOREST: [number, number][] = [
+  [4, -760], [3, -655], [4, -545], [2, -462], [4, -372], [3, -258], [4, -152], [2, -88], [4, 46], [1, 0], [3, 176], [2, 262],
+  [1, 1392], [3, 1470], [4, 1590], [2, 1690], [4, 1790], [3, 1905], [4, 2020],
+];
+
+const RING = 15;
+/** Where each note points, and the detail small screens show beside it: middle and width. */
+const SPOTS: Record<string, { x: number; y: number; detail: [number, number, number] }> = {
+  tree: { x: 0, y: G - 236, detail: [46, G - 372, 214] },
+  joint: { x: COLUMN, y: FLOOR + hub[1] * R, detail: [COLUMN, FLOOR + hub[1] * R, 128] },
+  panel: { x: 2 * COLUMN, y: FLOOR - 0.71 * R, detail: [1264, G - 98, 236] },
+  forest: { x: 0, y: G - 6, detail: [92, G - 112, 330] },
+  screw: { x: COLUMN, y: G + DEPTH - 14, detail: [COLUMN, G + 14, 190] },
+};
+const cqw = (v: number) => `${((v / W) * 100).toFixed(3)}cqw`;
+const above = ['tree', 'joint', 'panel'];
+const person = PERSON.body.map(([x, y]) => `${n(x * M)},${n(-y * M)}`).join(' ');
+---
+
+<div class="cutaway">
+  <svg class="land" viewBox={`0 0 ${W} ${n(H)}`} role="img" aria-label={c.drawingAlt}>
+    <g id="cutaway">
+      <rect class="soil" x="-3000" y={n(G)} width="7360" height={n(H - G + 1)}></rect>
+      {
+        FOREST.map(([size, x]) => {
+          const p = PINES[size - 1];
+          return (
+            <g transform={`translate(${x} ${n(G)})`}>
+              <path class="trunk" d={`M${-3 - size} 0V${-p.trunk - 4}H${3 + size}V0z`} />
+              {pine(p.rows, p.w, p.h).map((f) => (
+                <path class={`t${f.tone}`} d={f.d} transform={`translate(0 ${-p.trunk})`} />
+              ))}
+            </g>
+          );
+        })
+      }
+      <path class="ground" d={`M-3000 ${n(G)}H4360`}></path>
+      <path class="screws" d={screws.map((x) => `M${n(x)} ${n(FLOOR + 14)}V${n(G + DEPTH)}`).join('')}></path>
+      <path class="flights" d={screws.flatMap((x) => [16, 32, 48].map((up) => `M${n(x - 9)} ${n(G + DEPTH - up + 5)}L${n(x + 9)} ${n(G + DEPTH - up - 5)}`)).join('')}></path>
+      <path class="deck" d={`M${n(AXIS - DECK)} ${n(FLOOR)}H${n(AXIS + DECK)}V${n(FLOOR + 0.16 * M)}H${n(AXIS - DECK)}z`}></path>
+      <g transform={`translate(${AXIS} ${n(FLOOR)})`}>
+        {far.map((f) => <path class="far" d={frame(f, R)} />)}
+        <path class="inside" d={path(last, R)}></path>
+        {[...open, last].map((f) => <path class={`t${f === last ? 2 : f.tone}`} d={frame(f, R)} />)}
+        <path class="bolts" d={open.filter((f) => f.facing > 0.55).map((f) => bolts(f, R)).join('')}></path>
+        {clad.map((f) => <path class={`t${f.tone}`} d={path(f, R)} />)}
+      </g>
+      <g id="helper" class="helper" transform={`translate(1222 ${n(G)})`}>
+        <circle cy={n(-PERSON.head.y * M)} r={n(PERSON.head.r * M)}></circle>
+        <polygon points={person}></polygon>
+        <path class="next" d={`M${n(0.43 * M)} ${n(-PANEL.height)}l${n(PANEL.base / 2)} ${n(PANEL.height)}h${n(-PANEL.base)}z`}></path>
+      </g>
+    </g>
+    <use class="closer" href="#helper" x="-180"></use>
+  </svg>
+
+  <ul class="points" role="list">
+    {
+      c.points.map((p) => {
+        const { x, y, detail } = SPOTS[p.at];
+        const [dx, dy, w] = detail;
+        const top = above.includes(p.at);
+        return (
+          <li class:list={[top ? 'above' : 'below']} style={`--col:${Math.round(x / COLUMN) + 1};--reach:${cqw(top ? y - RING : H - y - RING)}`}>
+            <svg class="detail" viewBox={`${n(dx - w / 2)} ${n(dy - w * 0.44)} ${w} ${n(w * 0.88)}`} aria-hidden="true">
+              <use href="#cutaway" />
+            </svg>
+            <div>
+              <h3>{p.title}</h3>
+              <p>
+                <Fragment set:html={typeset(p.text)} />{p.note && (
+                  <sup class="src">
+                    <a href={`#nota-${p.note}`} aria-label={`${c.sources}, ${p.note}`}>
+                      {p.note}
+                    </a>
+                  </sup>
+                )}
+              </p>
+            </div>
+          </li>
+        );
+      })
+    }
+  </ul>
+  <slot />
+</div>
+
+<style>
+  .cutaway {
+    --soil: #c48a1f;
+    grid-column: 1 / -1;
+    container-type: inline-size;
+    display: grid;
+  }
+  /* The earth goes on under the notes, to the end of the section. */
+  .cutaway::after {
+    content: '';
+    margin: 0 -100vw calc(-1 * var(--section));
+    background: var(--soil);
+  }
+  .land {
+    display: block;
+    width: 100%;
+    overflow: visible;
+  }
+  path {
+    stroke-linejoin: round;
+  }
+  .t0,
+  .t1,
+  .t2 {
+    fill: var(--deep);
+    fill-rule: evenodd;
+    stroke: var(--ochre);
+    stroke-width: 1.4;
+  }
+  .t1 {
+    fill: var(--ink);
+  }
+  .t2 {
+    fill: var(--ink-2);
+  }
+  .far {
+    fill: #8a6d27;
+    fill-rule: evenodd;
+  }
+  .inside {
+    fill: #0c1a15;
+  }
+  .soil {
+    fill: var(--soil);
+  }
+  .trunk,
+  .deck,
+  .helper {
+    fill: var(--deep);
+  }
+  .deck,
+  .helper {
+    stroke: var(--ochre);
+    stroke-width: 1.4;
+  }
+  .ground,
+  .screws,
+  .flights,
+  .bolts {
+    fill: none;
+    stroke: var(--deep);
+    stroke-width: 2.4;
+  }
+  .screws {
+    stroke-width: 6;
+  }
+  .flights {
+    stroke-width: 3;
+    stroke-linecap: round;
+  }
+  .bolts {
+    stroke-width: 4;
+  }
+  .next {
+    fill: var(--white);
+  }
+  .closer {
+    display: none;
+  }
+
+  .points {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .points li > div {
+    display: grid;
+    align-content: start;
+    gap: 0.5rem;
+  }
+  .points h3 {
+    font-size: clamp(1.375rem, 1.1rem + 0.8vw, 1.875rem);
+  }
+  .points p {
+    max-width: 38ch;
+  }
+
+  @media (min-width: 1001px) {
+    .cutaway {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-rows: auto auto auto;
+    }
+    .cutaway::after {
+      grid-area: 3 / 1 / 4 / -1;
+    }
+    .land {
+      grid-area: 2 / 1 / 3 / -1;
+    }
+    .points {
+      grid-area: 1 / 1 / -1 / -1;
+      z-index: 1;
+      display: grid;
+      grid-template-columns: subgrid;
+      grid-template-rows: subgrid;
+    }
+    .points li {
+      position: relative;
+      grid-column: var(--col);
+      grid-row: 1;
+      padding: 0 28px 26px 20px;
+    }
+    .points .below {
+      grid-row: 3;
+      padding-bottom: 0;
+    }
+    .detail {
+      display: none;
+    }
+    /* The line beside a note runs on into the drawing and ends in a ring around its spot. */
+    .points li::before,
+    .points li::after {
+      content: '';
+      position: absolute;
+      left: 0;
+    }
+    .points li::before {
+      top: 0.3rem;
+      bottom: calc(-1 * var(--reach));
+      width: 2px;
+      background: var(--white);
+    }
+    .points li::after {
+      bottom: calc(-1 * var(--reach) - 2.2cqw);
+      left: calc(1px - 1.1cqw);
+      width: 2.2cqw;
+      height: 2.2cqw;
+      border: 2px solid var(--white);
+      border-radius: 50%;
+    }
+    .points .below::before {
+      top: calc(-1 * var(--reach));
+      bottom: 0.4rem;
+    }
+    .points .below::after {
+      top: calc(-1 * var(--reach) - 2.2cqw);
+      bottom: auto;
+    }
+  }
+
+  @media (max-width: 1000px) {
+    .cutaway {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .land {
+      grid-area: 1 / 1;
+    }
+    .cutaway::after {
+      grid-area: 2 / 1 / 4 / 2;
+    }
+    .points {
+      grid-area: 2 / 1;
+      z-index: 1;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 36px 28px;
+      padding-block: 12px 44px;
+    }
+    .points li {
+      display: grid;
+      grid-template-columns: clamp(96px, 27vw, 132px) minmax(0, 1fr);
+      gap: 18px;
+      align-items: start;
+    }
+    .detail {
+      width: 100%;
+      background: var(--ochre);
+      overflow: hidden;
+    }
+  }
+  @media (max-width: 640px) {
+    .points {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    /* Closer to the house, from edge to edge; the person, now off the page, comes closer too. */
+    .land {
+      width: 152%;
+      max-width: none;
+      margin-left: -26%;
+    }
+    .closer {
+      display: inline;
+    }
+  }
+</style>

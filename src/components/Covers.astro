@@ -178,41 +178,38 @@ const stills = WIDTHS.flatMap((w) => FORMATS.map((f) => plate(`still-osb-${w}`, 
     cursor: pointer;
   }
   .skin label {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 0.1rem 0.9rem;
-    padding-block: 0.6rem;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.2rem 1rem;
+    padding-block: clamp(0.5rem, 1.35svh, 1.2rem);
     cursor: pointer;
   }
   .name {
-    display: flex;
-    align-items: center;
-    font-size: clamp(1.5rem, 1rem + 1.5vw, 2.5rem);
+    font-size: clamp(1.5rem, 1rem + 1.5vw, 3rem);
     font-weight: 800;
     font-stretch: 114%;
     letter-spacing: -0.03em;
     line-height: 1.05;
   }
-  /* The chosen skin gets the triangle; it turns over on the way in. */
-  .name::before {
+  /* Each row ends in a triangle that turns over as the row opens. */
+  .skin label::after {
     content: '';
-    width: 0.62em;
-    height: 0.54em;
-    margin-right: 0;
-    background: var(--ochre);
+    grid-area: 1 / 2 / 3 / 3;
+    width: 1.3rem;
+    height: 1.125rem;
+    background: rgba(242, 243, 239, 0.28);
     clip-path: var(--tri);
-    transform: rotateX(180deg) scale(0);
-    margin-left: -0.62em;
     transition:
-      transform 0.5s var(--lock),
-      margin 0.35s var(--glide);
+      transform 0.55s var(--lock),
+      background-color 0.2s;
   }
-  input:checked + label .name::before,
-  .skin:hover .name::before {
-    transform: none;
-    margin-left: 0;
-    margin-right: 0.35em;
+  .skin:hover label::after {
+    background: var(--ochre);
+  }
+  input:checked + label::after {
+    background: var(--ochre);
+    transform: rotateX(180deg) scale(1.12);
   }
   .skin .note {
     color: #c4cec8;
@@ -279,10 +276,10 @@ const stills = WIDTHS.flatMap((w) => FORMATS.map((f) => plate(`still-osb-${w}`, 
       background-color 0.2s,
       color 0.2s;
   }
-  .opt:hover span {
+  .opt input:enabled:hover + span {
     background: rgba(242, 243, 239, 0.2);
   }
-  .opt input:checked + span {
+  .opt input:checked:checked + span {
     background: var(--paper);
     color: var(--deep);
   }
@@ -352,20 +349,29 @@ const stills = WIDTHS.flatMap((w) => FORMATS.map((f) => plate(`still-osb-${w}`, 
       line-height: 1.2;
       text-wrap: wrap; /* Safari balances this into three lines */
     }
+    .light {
+      padding-right: var(--gutter);
+    }
   }
   .covers.is-live.has-touched .hint,
-  .covers.is-live:has(#skin-glass:checked) .hint,
-  .covers:has(#skin-glass:checked) [data-windows] {
+  .covers.is-live:has(#skin-glass:checked) .hint {
     opacity: 0;
   }
-  .covers:has(#skin-glass:checked) [data-windows] {
-    visibility: hidden;
+  /* All glass: there is nothing left to choose here, and the button below stays where it was. */
+  [data-windows] {
+    transition: opacity 0.3s;
+  }
+  [data-windows]:disabled {
+    opacity: 0.4;
+  }
+  [data-windows]:disabled input {
+    cursor: default;
   }
 
   /* Low windows: smaller names, so that the button at the end still fits. */
-  @media (max-height: 720px) {
+  @media (max-height: 800px) {
     .name {
-      font-size: clamp(1.5rem, 1.2rem + 0.6vw, 1.75rem);
+      font-size: clamp(1.375rem, 1.1rem + 0.5vw, 1.75rem);
     }
     .panel {
       gap: 16px;
@@ -386,6 +392,9 @@ const stills = WIDTHS.flatMap((w) => FORMATS.map((f) => plate(`still-osb-${w}`, 
       top: -1px;
       z-index: 3;
       height: min(84vw, 46svh);
+      /* An edge, and the controls sink away under it. */
+      border-bottom: 1px solid rgba(242, 243, 239, 0.3);
+      box-shadow: 0 10px 14px var(--deep);
     }
     .panel {
       padding-inline: var(--gutter);

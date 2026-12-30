@@ -84,6 +84,8 @@ const pt = {
     frameB: 'Triângulo B',
     perDome: 'por domo',
     sidesTitle: 'Medidas dos lados',
+    joint: 'Seis triângulos num só ponto, cada um aparafusado aos do lado.',
+    jointAlt: 'Pormenor da estrutura: seis triângulos de madeira encontram-se num ponto, lado a lado, com os parafusos à vista',
   },
   models: {
     eyebrow: 'Modelos',
@@ -99,8 +101,13 @@ const pt = {
     },
     scale: 'Tudo à mesma escala. A pessoa mede 1,75 m.',
     plans: 'Plantas de exemplo',
-    cta: 'Pedir orçamento',
+    cta: 'Orçamento {name}',
     other: 'Precisa de outra medida? Fale connosco.',
+  },
+  inside: {
+    title: '28 m² sem um único pilar.',
+    text: 'A D’OME 6 por dentro, com 3,6 m de altura ao centro. Os triângulos sustentam-se uns aos outros, por isso as divisões ficam onde quiser.',
+    alt: 'Interior de um domo de 6 m com a estrutura de madeira à vista: duas janelas em pentágono viradas para o prado, a porta entre elas, uma mesa redonda com quatro cadeiras, uma cozinha verde e um sofá',
   },
   covers: {
     eyebrow: 'Revestimentos',
@@ -154,35 +161,37 @@ const pt = {
   sustainability: {
     eyebrow: 'Sustentabilidade',
     title: 'Construir leve, com um material que cresce.',
+    // Notes on one drawing (Cutaway.astro). `at` is the spot each one belongs to; the first three stand above it.
     points: [
       {
+        at: 'tree',
         title: 'A madeira guarda carbono',
-        text: 'As árvores retiram CO₂ do ar e a madeira mantém-no armazenado durante toda a vida do edifício: cerca de uma tonelada por metro cúbico.',
+        text: 'As árvores retiram CO₂ do ar. A madeira mantém-no guardado durante toda a vida do edifício.',
         note: '2',
       },
       {
-        title: 'Pouca superfície para muito espaço',
-        text: 'A esfera encerra o maior volume com a menor superfície. Uma D’OME tem cerca de 18 % menos parede e cobertura expostas ao frio e ao calor do que uma casa retangular com a mesma área e volume.',
-        note: '1',
-      },
-      {
-        title: 'Pouco desperdício em obra',
-        text: 'Os triângulos e os painéis chegam cortados à medida. No terreno quase não há sobras nem entulho.',
-      },
-      {
-        title: 'Fundações leves',
-        text: 'Uma plataforma de madeira sobre sapatas ou estacas usa muito menos betão e deixa o solo praticamente intacto.',
-      },
-      {
+        at: 'joint',
         title: 'Desmontável e reutilizável',
         text: 'As ligações são aparafusadas. O domo pode ser desmontado, mudado de sítio ou ampliado, e a madeira volta a ser útil.',
       },
       {
+        at: 'panel',
+        title: 'Pouco desperdício em obra',
+        text: 'Os triângulos e os painéis chegam cortados à medida. No terreno quase não há sobras nem entulho.',
+      },
+      {
+        at: 'forest',
         title: 'Madeira de origem responsável',
         text: 'Trabalhamos com madeira de florestas geridas de forma sustentável, com certificação FSC® ou PEFC.',
       },
+      {
+        at: 'screw',
+        title: 'Fundações leves',
+        text: 'Uma plataforma de madeira sobre sapatas ou estacas usa muito menos betão e deixa o solo praticamente intacto.',
+      },
     ],
-    compare: 'A mesma área de chão e o mesmo volume. Contada em triângulos iguais aos nossos, a casa retangular gasta 129 em paredes e cobertura. O domo fecha com 105.',
+    drawingAlt: 'Desenho de um domo numa clareira entre pinheiros jovens: metade com a estrutura à vista, metade já revestida, sobre uma plataforma com estacas enterradas no solo. Ao lado, uma pessoa com o painel que falta.',
+    compare: 'A mesma área de chão e o mesmo volume. Contada em triângulos iguais aos nossos, a casa retangular gasta 129 em paredes e cobertura. O domo fecha com 105: cerca de 18 % menos superfície exposta ao frio e ao calor.',
     compareAlt: 'Desenho à escala de um domo de 6 m e de uma casa retangular com a mesma área e volume, e 129 triângulos: 105 cheios e 24 vazios',
     dome: 'Domo',
     box: 'Casa retangular',
@@ -202,18 +211,21 @@ const pt = {
         name: 'Kit D’OME',
         who: 'Para quem gosta de construir',
         text: 'Kit completo, manual ilustrado e apoio por telefone e videochamada durante toda a montagem.',
+        cta: 'Orçamento do kit',
       },
       {
         id: 'assisted',
         name: 'Montagem assistida',
         who: 'Para construir acompanhado',
         text: 'Um montador D’OME trabalha com a sua equipa no terreno até a estrutura estar de pé e fechada.',
+        cta: 'Orçamento com montagem',
       },
       {
         id: 'turnkey',
         name: 'Chave na mão',
         who: 'Para quem quer só as chaves',
         text: 'Tratamos de tudo: base, estrutura, revestimento, portas e janelas. Construímos por um valor fechado no orçamento.',
+        cta: 'Orçamento chave na mão',
       },
     ],
     legend: 'Triângulos a ocre: mãos da nossa equipa no terreno.',
@@ -281,6 +293,7 @@ const pt = {
   thanks: {
     title: 'Obrigado!',
     text: 'Recebemos o seu pedido e respondemos em breve.',
+    chosen: 'O que escolheu',
     back: 'Voltar ao início',
   },
   notFound: {
@@ -301,6 +314,7 @@ const pt = {
         title: 'O que recolhemos, e para quê',
         text: [
           'No formulário de orçamento: nome, email e, se os indicar, telefone, localização do terreno, as suas escolhas e a mensagem. Usamos estes dados apenas para responder ao seu pedido e preparar o orçamento, com base no consentimento que dá ao enviar.',
+          'O modelo, o revestimento e o serviço que escolheu ficam também guardados no seu browser, até fechar o separador, para os mostrarmos na página de agradecimento.',
           'Nas visitas: números agregados e anónimos sobre as páginas vistas e a velocidade do site, sem cookies e sem o identificar.',
         ],
       },
@@ -410,6 +424,8 @@ const en: typeof pt = {
     frameB: 'Triangle B',
     perDome: 'per dome',
     sidesTitle: 'Side lengths',
+    joint: 'Six triangles at one point, each bolted to its neighbours.',
+    jointAlt: 'Close-up of the structure: six wooden triangles meet at one point, side by side, with the bolts in view',
   },
   models: {
     eyebrow: 'Models',
@@ -425,8 +441,13 @@ const en: typeof pt = {
     },
     scale: 'All drawn to the same scale. The person is 1.75 m tall.',
     plans: 'Example floor plans',
-    cta: 'Get a quote',
+    cta: 'Quote for {name}',
     other: 'Need a different size? Talk to us.',
+  },
+  inside: {
+    title: '28 m² and not one pillar.',
+    text: 'The D’OME 6 from inside, 3.6 m high in the middle. The triangles hold each other up, so the rooms go wherever you like.',
+    alt: 'Inside a 6 m dome with its wooden structure in view: two pentagon windows onto the meadow with the door between them, a round table with four chairs, a green kitchen and a sofa',
   },
   covers: {
     eyebrow: 'Covers',
@@ -482,33 +503,34 @@ const en: typeof pt = {
     title: 'Build light, with a material that grows.',
     points: [
       {
+        at: 'tree',
         title: 'Wood stores carbon',
-        text: 'Trees take CO₂ out of the air and the wood keeps it stored for the whole life of the building: around one tonne per cubic metre.',
+        text: 'Trees take CO₂ out of the air. The wood keeps it for the whole life of the building.',
         note: '2',
       },
       {
-        title: 'Little surface, lots of space',
-        text: 'A sphere encloses the most volume with the least surface. A D’OME has about 18% less wall and roof exposed to cold and heat than a box-shaped house with the same floor area and volume.',
-        note: '1',
-      },
-      {
-        title: 'Little waste on site',
-        text: 'Triangles and panels arrive cut to size. There are almost no offcuts or rubble on your land.',
-      },
-      {
-        title: 'Light foundations',
-        text: 'A timber platform on pad footings or ground screws uses far less concrete and leaves the soil almost untouched.',
-      },
-      {
+        at: 'joint',
         title: 'Take it apart, use it again',
         text: 'All joints are bolted. The dome can be taken down, moved or extended, and the wood stays useful.',
       },
       {
+        at: 'panel',
+        title: 'Little waste on site',
+        text: 'Triangles and panels arrive cut to size. There are almost no offcuts or rubble on your land.',
+      },
+      {
+        at: 'forest',
         title: 'Responsibly sourced timber',
         text: 'We work with timber from sustainably managed forests, certified FSC® or PEFC.',
       },
+      {
+        at: 'screw',
+        title: 'Light foundations',
+        text: 'A timber platform on pad footings or ground screws uses far less concrete and leaves the soil almost untouched.',
+      },
     ],
-    compare: 'Same floor area, same volume. Counted in triangles like ours, the box-shaped house takes 129 for its walls and roof. The dome closes with 105.',
+    drawingAlt: 'Drawing of a dome in a clearing among young pines: one half bare structure, the other already clad, on a platform with ground screws in the soil. Beside it, a person with the missing panel.',
+    compare: 'Same floor area, same volume. Counted in triangles like ours, the box-shaped house takes 129 for its walls and roof. The dome closes with 105: about 18% less surface facing the cold and the heat.',
     compareAlt: 'Scale drawing of a 6 m dome and a box-shaped house with the same floor area and volume, and 129 triangles: 105 solid and 24 empty',
     dome: 'Dome',
     box: 'Box-shaped house',
@@ -528,18 +550,21 @@ const en: typeof pt = {
         name: 'D’OME kit',
         who: 'For people who like to build',
         text: 'The complete kit, an illustrated manual and phone and video support for the whole build.',
+        cta: 'Quote for the kit',
       },
       {
         id: 'assisted',
         name: 'Assisted build',
         who: 'For building with a guide',
         text: 'A D’OME builder works with your team on site until the structure is standing and closed.',
+        cta: 'Quote for assisted build',
       },
       {
         id: 'turnkey',
         name: 'Turnkey',
         who: 'For people who just want the keys',
         text: 'We handle everything: base, structure, cover, doors and windows, for a fixed price agreed in the quote.',
+        cta: 'Quote for turnkey',
       },
     ],
     legend: 'Ochre triangles: our team’s hands on site.',
@@ -607,6 +632,7 @@ const en: typeof pt = {
   thanks: {
     title: 'Thank you!',
     text: 'We have received your request and will reply soon.',
+    chosen: 'What you chose',
     back: 'Back to the home page',
   },
   notFound: {
@@ -627,6 +653,7 @@ const en: typeof pt = {
         title: 'What we collect, and what for',
         text: [
           'In the quote form: your name, email and, if you give them, phone number, site location, choices and message. We use this only to reply to your request and prepare the quote, based on the consent you give when you send it.',
+          'The model, cover and service you chose are also kept in your own browser, until you close the tab, so that we can show them on the thank-you page.',
           'From visits: aggregated, anonymous figures about the pages viewed and the speed of the site, without cookies and without identifying you.',
         ],
       },

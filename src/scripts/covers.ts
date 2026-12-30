@@ -19,8 +19,10 @@ export async function startCovers(section: HTMLElement, stage: Stage) {
   const chosen = stills.findIndex((s) => new URL(s, location.href).pathname === src);
   await act.load(sets[Math.max(0, chosen)]);
 
+  const windowsRow = section.querySelector<HTMLFieldSetElement>('[data-windows]')!;
   const tell = () => {
     const n = act.windowCount;
+    windowsRow.disabled = act.cover === 'glass';
     const text = act.cover === 'glass' ? words.all : n === 0 ? words.none : n === 1 ? words.one : words.some;
     summary.textContent = text.replace('{cover}', nameOf(act.cover)).replace('{n}', String(n));
   };

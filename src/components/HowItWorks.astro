@@ -1,11 +1,12 @@
 ---
-// The assembly manual. With the stage on it is one pinned spread: scrolling turns the pages, and the words and the
-// live drawing change together (src/scripts/home.ts, manual.ts). Without it, every step has its own still.
+// The assembly manual. With the stage on it is one pinned spread under its title: scrolling turns the pages, and the
+// words and the live drawing change together (src/scripts/home.ts, manual.ts). Without it, every step has its own still.
 import { models } from '../config';
 import { t, type Lang } from '../i18n/ui';
 import { buildPieces } from '../lib/dome/pieces';
 import { sphereRadius } from '../lib/dome/geometry';
-import { FORMATS, plate } from '../lib/plates';
+import { FORMATS, plate, srcset } from '../lib/plates';
+import { typeset } from '../lib/typeset';
 
 interface Props {
   lang: Lang;
@@ -31,13 +32,12 @@ const beams = (o: number[][], i: number[][]) => [0, 1, 2].map((e) => poly([o[e],
 ---
 
 <section class="how" data-ground="white" id="como-funciona">
-  <div class="wrap top">
-    <h2>{c.title}</h2>
-  </div>
-
   <div class="walk" data-manual>
     {c.steps.map((_, i) => <span class="mark" id={`passo-${i + 1}`} style={`--i:${i}`} />)}
     <div class="spread">
+      <div class="wrap top" data-manual-title>
+        <h2>{c.title}</h2>
+      </div>
       <div class="table" aria-hidden="true">
         <div class="sheet" data-manual-stage>
           <span class="size note" data-size></span>
@@ -68,7 +68,7 @@ const beams = (o: number[][], i: number[][]) => [0, 1, 2].map((e) => poly([o[e],
                   {i + 1}
                 </span>
                 <h3>{s.title}</h3>
-                <p>{s.text}</p>
+                <p set:html={typeset(s.text)} />
               </div>
               <div class="still">
                 <picture>
@@ -90,6 +90,15 @@ const beams = (o: number[][], i: number[][]) => [0, 1, 2].map((e) => poly([o[e],
     <div class="words">
       <h3>{c.panelsTitle}</h3>
       <p>{c.panelsText}</p>
+      <figure class="joint">
+        <picture>
+          {FORMATS.map((f) => (
+            <source type={`image/${f}`} srcset={srcset('joint-near', [640, 1080], f)} sizes="(min-width: 901px) 36vw, 92vw" />
+          ))}
+          <img src={plate('joint-near-640', 'webp')} alt={c.jointAlt} width="640" height="427" loading="lazy" decoding="async" />
+        </picture>
+        <figcaption class="note">{c.joint}</figcaption>
+      </figure>
     </div>
     {
       parts.map((p) => (
@@ -216,8 +225,8 @@ const beams = (o: number[][], i: number[][]) => [0, 1, 2].map((e) => poly([o[e],
   /* Under the dimension line in the first drawing (scripts/photos/stills.mjs prints where). */
   .measure {
     position: absolute;
-    left: 50%;
-    top: 87.3%;
+    left: 46.7%;
+    top: 89.5%;
     translate: -50% 0;
     font-size: 1.25rem;
     font-weight: 700;
@@ -232,10 +241,22 @@ const beams = (o: number[][], i: number[][]) => [0, 1, 2].map((e) => poly([o[e],
   }
   .words {
     grid-row: span 2;
-    align-self: start;
+    align-self: stretch;
     display: grid;
+    grid-template-rows: auto auto 1fr;
     gap: 1.1rem;
     color: var(--text);
+  }
+  /* The real thing at the foot of the column, level with the table. */
+  .joint {
+    align-self: end;
+    margin: clamp(12px, 1.6vw, 28px) 0 0;
+    display: grid;
+    gap: 0.6rem;
+  }
+  .joint img {
+    width: 100%;
+    height: auto;
   }
   .words h3 {
     font-size: clamp(2rem, 1.2rem + 2.6vw, 3.75rem);
@@ -269,7 +290,7 @@ const beams = (o: number[][], i: number[][]) => [0, 1, 2].map((e) => poly([o[e],
   .part--b polygon:nth-child(2) {
     fill: var(--ochre);
   }
-  figcaption {
+  .part figcaption {
     display: grid;
     gap: 0.1rem;
   }
@@ -340,17 +361,29 @@ const beams = (o: number[][], i: number[][]) => [0, 1, 2].map((e) => poly([o[e],
   :global(.stage) .mark:nth-child(4) {
     top: calc(3.8 * var(--leg));
   }
-  /* Stacked: the drawing takes what the words leave free. */
+  /* Stacked: the title, then the drawing, which takes what the words leave free. */
   :global(.stage) .spread {
     position: sticky;
     top: 0;
     height: 100svh;
     min-height: 340px;
     display: grid;
-    grid-template: minmax(0, 1fr) auto auto / minmax(0, 1fr);
+    grid-template: auto minmax(0, 1fr) auto auto / minmax(0, 1fr);
     overflow: hidden;
   }
+  :global(.stage) .top {
+    grid-area: 1 / 1;
+    z-index: 1;
+    padding-top: calc(var(--header) + clamp(8px, 1.6svh, 20px));
+    pointer-events: none;
+  }
+  :global(.stage) .top h2 {
+    max-width: none;
+    font-size: min(8.75vw, 5.4svh, 4rem); /* two lines */
+  }
+  /* The drawing passes behind the title and stays clear of it (ManualAct measures how tall it is). */
   :global(.stage) .table {
+    grid-area: 1 / 1 / 3 / 1;
     display: block;
     min-height: 0;
   }
@@ -365,7 +398,7 @@ const beams = (o: number[][], i: number[][]) => [0, 1, 2].map((e) => poly([o[e],
     cursor: grabbing;
   }
   :global(.stage) .steps {
-    grid-area: 3 / 1;
+    grid-area: 4 / 1;
     margin: 0;
     padding: 18px var(--gutter) 26px;
     gap: 0;
@@ -398,7 +431,7 @@ const beams = (o: number[][], i: number[][]) => [0, 1, 2].map((e) => poly([o[e],
 
   /* The page numbers are a ring of the dome that fills up. */
   :global(.stage) .pages {
-    grid-area: 2 / 1;
+    grid-area: 3 / 1;
     display: flex;
     padding: 0 var(--gutter);
     pointer-events: none;
@@ -459,7 +492,15 @@ const beams = (o: number[][], i: number[][]) => [0, 1, 2].map((e) => poly([o[e],
   /* Side by side: the drawing has the whole spread and keeps to its left part. */
   @media (min-width: 901px), (min-aspect-ratio: 5/4) {
     :global(.stage) .spread {
-      grid-template: 1fr auto auto 1fr / minmax(0, 7fr) minmax(0, 5fr);
+      grid-template: auto 1fr auto auto 1fr / minmax(0, 7fr) minmax(0, 5fr);
+    }
+    /* One line right across the spread. */
+    :global(.stage) .top {
+      grid-area: 1 / 1 / 2 / -1;
+    }
+    :global(.stage) .top h2 {
+      font-size: min(4.15vw, 9svh, 5rem);
+      white-space: nowrap;
     }
     :global(.stage) .table {
       grid-area: 1 / 1 / -1 / -1;
@@ -474,11 +515,11 @@ const beams = (o: number[][], i: number[][]) => [0, 1, 2].map((e) => poly([o[e],
       pointer-events: none;
     }
     :global(.stage) .pages {
-      grid-area: 2 / 2;
+      grid-area: 3 / 2;
       padding-bottom: clamp(14px, 2.6svh, 28px);
     }
     :global(.stage) .steps {
-      grid-area: 3 / 2;
+      grid-area: 4 / 2;
     }
   }
   /* Small phones, and phones on their side. */
@@ -525,7 +566,7 @@ const beams = (o: number[][], i: number[][]) => [0, 1, 2].map((e) => poly([o[e],
 
   /* The count while the rings go up: beside the page numbers when stacked, in the corner of the drawing otherwise. */
   :global(.stage) .tally {
-    grid-area: 2 / 1;
+    grid-area: 3 / 1;
     align-self: end;
     justify-self: end;
     display: grid;

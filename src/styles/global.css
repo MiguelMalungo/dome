@@ -167,13 +167,19 @@ a:hover {
   word-spacing: 0.06em;
 }
 
-/* Buttons carry a triangle that turns over, like a panel. */
+/* Buttons carry a triangle: down to a section further on, sideways to another page. Point at one and the triangle
+   grows, by its own slope, until it floods the button; its double turns over on top, like a panel, and still points
+   the same way. */
 .btn {
+  --end: 1.15rem; /* from the triangle to the edge */
+  --x: calc(100% - var(--end) - 0.475em); /* its middle */
+  position: relative;
+  isolation: isolate;
   display: inline-flex;
   align-items: center;
   gap: 1.1em;
   min-height: 3.5rem;
-  padding: 0.5rem 1.15rem 0.5rem 1.35rem;
+  padding: 0.5rem var(--end) 0.5rem 1.35rem;
   border: 0;
   border-radius: 2px;
   background: var(--btn, var(--ink));
@@ -185,7 +191,17 @@ a:hover {
   line-height: 1.15;
   text-decoration: none;
   cursor: pointer;
-  transition: background-color 0.25s;
+  transition: color 0.16s 0.15s;
+}
+.btn::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--btn-flood, var(--ochre));
+  clip-path: polygon(var(--x) 50%, var(--x) 50%, var(--x) 50%);
+  transition: clip-path 0.6s var(--glide);
 }
 .btn::after {
   content: '';
@@ -194,30 +210,74 @@ a:hover {
   height: 0.82em;
   background: var(--btn-mark, var(--ochre));
   clip-path: var(--tri);
-  transition: transform 0.55s var(--lock);
+  transition:
+    transform 0.55s var(--lock),
+    background-color 0.2s 0.1s;
 }
-.btn:hover::after,
-.btn:focus-visible::after {
-  transform: rotateX(180deg) scale(1.18);
+@media (hover: hover) {
+  .btn:hover {
+    color: var(--btn-over, var(--deep));
+  }
+  .btn:hover::before {
+    clip-path: polygon(calc(var(--x) - 676px) -190px, calc(var(--x) + 676px) -190px, var(--x) calc(100% + 924px));
+  }
+  .btn:hover::after {
+    background: var(--btn-over-mark, var(--deep));
+    transform: var(--turned, rotateY(180deg)) scale(1.18);
+  }
+}
+.btn:is(:focus-visible, :active) {
+  color: var(--btn-over, var(--deep));
+}
+.btn:is(:focus-visible, :active)::before {
+  clip-path: polygon(calc(var(--x) - 676px) -190px, calc(var(--x) + 676px) -190px, var(--x) calc(100% + 924px));
+}
+.btn:is(:focus-visible, :active)::after {
+  background: var(--btn-over-mark, var(--deep));
+  transform: var(--turned, rotateY(180deg)) scale(1.18);
 }
 .btn:active::after {
-  transform: rotateX(180deg) scale(0.9);
-}
-.btn:hover {
-  background: var(--btn-hover, var(--ink-2));
+  transform: var(--turned, rotateY(180deg)) scale(0.9);
 }
 .btn--light {
   --btn: var(--white);
-  --btn-hover: #ffffff;
   --btn-text: var(--ink);
 }
 .btn--ochre {
   --btn: var(--ochre);
-  --btn-hover: #e0a93c;
   --btn-text: var(--deep);
   --btn-mark: var(--deep);
+  --btn-flood: var(--paper);
+  --btn-over-mark: var(--ochre);
+}
+/* On to somewhere else, and back again. */
+.btn--on::after,
+.btn--back::after {
+  --turned: rotateX(180deg);
+  width: 0.82em;
+  height: 0.95em;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+.btn--on {
+  --x: calc(100% - var(--end) - 0.41em);
+}
+.btn--back {
+  --x: calc(var(--end) + 0.41em);
+  flex-direction: row-reverse;
+  padding-inline: var(--end) 1.35rem;
+}
+.btn--back::after {
+  clip-path: polygon(100% 0, 100% 100%, 0 50%);
+}
+@media (forced-colors: active) {
+  .btn {
+    border: 1px solid;
+  }
 }
 
+.whole {
+  white-space: nowrap; /* a word with a hyphen, from typeset() */
+}
 .visually-hidden {
   position: absolute !important;
   width: 1px;
@@ -246,9 +306,9 @@ sup.src {
 }
 sup.src a {
   display: inline-block;
-  min-width: 24px; /* a target wide enough for a thumb, set as tight as a plain footnote */
-  margin: -12px -6px;
-  padding: 12px 6px;
+  width: 24px; /* a target wide enough for a thumb, that takes no more room in the line than its one digit */
+  margin: -12px calc((1ch - 24px) / 2);
+  padding-block: 12px;
   text-align: center;
   text-decoration: none;
 }

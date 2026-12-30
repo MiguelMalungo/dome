@@ -1,14 +1,13 @@
 ---
 // Four true things about a D'OME, said in one breath.
 import { t, type Lang } from '../i18n/ui';
+import { typeset } from '../lib/typeset';
 
 interface Props {
   lang: Lang;
 }
 const { lang } = Astro.props;
 const { facts } = t(lang);
-// "CO₂" with a real subscript: the font has no ₂.
-const co2 = (s: string) => s.replace(/₂/g, '<sub>2</sub>');
 ---
 
 <section class="facts">
@@ -16,7 +15,7 @@ const co2 = (s: string) => s.replace(/₂/g, '<sub>2</sub>');
     {
       facts.map((f) => (
         <li>
-          {f.pre} <strong>{f.value}</strong> <Fragment set:html={co2(f.label)} />.
+          {f.pre} <strong>{f.value}</strong> <Fragment set:html={typeset(f.label)} />.
           {f.note && (
             <sup class="src">
               <a href={`#nota-${f.note}`} aria-label={`${t(lang).sustainability.sources}, ${f.note}`}>
