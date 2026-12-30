@@ -327,7 +327,7 @@ const pt = {
         title: 'O que recolhemos, e para quê',
         text: [
           'No formulário de orçamento: nome, email e, se os indicar, telefone, localização do terreno, as suas escolhas e a mensagem. Usamos estes dados apenas para responder ao seu pedido e preparar o orçamento, com base no consentimento que dá ao enviar.',
-          'O modelo, o revestimento e o serviço que escolheu ficam também guardados no seu browser, até fechar o separador, para os mostrarmos na página de agradecimento.',
+          'O modelo, o revestimento, as janelas e o serviço que escolheu ficam também guardados no seu browser, até fechar o separador, para os mostrarmos na página de agradecimento.',
           'Nas visitas: números agregados e anónimos sobre as páginas vistas e a velocidade do site, sem cookies e sem o identificar.',
         ],
       },
@@ -680,7 +680,7 @@ const en: typeof pt = {
         title: 'What we collect, and what for',
         text: [
           'In the quote form: your name, email and, if you give them, phone number, site location, choices and message. We use this only to reply to your request and prepare the quote, based on the consent you give when you send it.',
-          'The model, cover and service you chose are also kept in your own browser, until you close the tab, so that we can show them on the thank-you page.',
+          'The model, cover, windows and service you chose are also kept in your own browser, until you close the tab, so that we can show them on the thank-you page.',
           'From visits: aggregated, anonymous figures about the pages viewed and the speed of the site, without cookies and without identifying you.',
         ],
       },
